@@ -162,7 +162,9 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
     super.initState();
     _nombreController = TextEditingController(text: widget.editar?.nombre ?? '');
     _tipo = widget.editar?.tipo ?? TipoCategoria.gasto;
-    _iconoCodePoint = widget.editar?.iconoCodePoint ?? Categoria.iconosDisponibles.first;
+    _iconoCodePoint =
+        widget.editar?.iconoCodePoint ??
+        Categoria.iconosDisponibles.first.codePoint;
   }
 
   @override
@@ -236,7 +238,8 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: Categoria.iconosDisponibles.map((cp) {
+              children: Categoria.iconosDisponibles.map((icono) {
+                final cp = icono.codePoint;
                 final seleccionado = cp == _iconoCodePoint;
                 return InkWell(
                   onTap: () => setState(() => _iconoCodePoint = cp),
@@ -254,7 +257,7 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
                           : null,
                     ),
                     child: Icon(
-                      IconData(cp, fontFamily: 'MaterialIcons'),
+                      icono,
                       color: seleccionado
                           ? colorScheme.primary
                           : colorScheme.onSurfaceVariant,
