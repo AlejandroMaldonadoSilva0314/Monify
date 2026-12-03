@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/monify_brand.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onCompleto});
@@ -19,7 +20,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _Slide(
       emoji: '👋',
       gradientColors: [Color(0xFF4C1D95), Color(0xFF7B2FF7)],
-      titulo: 'Bienvenido a TuAhorro',
+      titulo: 'Bienvenido a ${MonifyBrand.name}',
       descripcion:
           'La app para estudiantes colombianos que quieren controlar su plata y construir buenos hábitos financieros.',
     ),

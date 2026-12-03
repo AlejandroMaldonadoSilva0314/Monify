@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/monify_brand.dart';
+
 import '../models/notificacion_config.dart';
 
 class NotificacionService {
@@ -88,7 +90,7 @@ class NotificacionService {
 
     await _plugin.zonedSchedule(
       id: _notifId,
-      title: 'TuAhorro',
+      title: MonifyBrand.name,
       body: mensaje,
       scheduledDate: programado,
       notificationDetails: details,

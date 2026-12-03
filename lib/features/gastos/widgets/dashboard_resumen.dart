@@ -292,7 +292,7 @@ class _FilaTresStats extends StatelessWidget {
             monto: saldo.abs(),
             signo: saldoPositivo ? '' : '−',
             icono: Icons.account_balance_wallet_rounded,
-            color: saldoPositivo ? cs.positivo : cs.error,
+            color: saldoPositivo ? cs.positivo : cs.negativo,
             cs: cs,
           ),
         ),
@@ -312,7 +312,7 @@ class _FilaTresStats extends StatelessWidget {
             label: 'Gastos',
             monto: gastos,
             icono: Icons.north_east_rounded,
-            color: cs.error,
+            color: cs.negativo,
             cs: cs,
           ),
         ),
@@ -420,7 +420,7 @@ class _TarjetaPresupuesto extends StatelessWidget {
     final tienePresupuesto = presupuesto > 0;
     final progreso = tienePresupuesto ? (gastado / presupuesto).clamp(0.0, 1.0) : 0.0;
     final excedido = tienePresupuesto && gastado > presupuesto;
-    final progresoColor = excedido ? cs.error : cs.primary;
+    final progresoColor = excedido ? cs.alerta : cs.primary;
 
     return Container(
       width: double.infinity,
@@ -504,7 +504,7 @@ class _TarjetaPresupuesto extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: excedido
-                            ? [cs.error, cs.error.withValues(alpha: 0.8)]
+                            ? [cs.alerta, cs.alerta.withValues(alpha: 0.8)]
                             : [
                                 const Color(0xFF7B2FF7),
                                 const Color(0xFFA855F7),
@@ -535,7 +535,7 @@ class _TarjetaPresupuesto extends StatelessWidget {
                 _MiniIndicador(
                   label: 'Gastado',
                   monto: gastado,
-                  color: excedido ? cs.error : cs.onSurfaceVariant,
+                  color: excedido ? cs.alerta : cs.onSurfaceVariant,
                 ),
                 _MiniIndicador(
                   label: 'Disponible',
@@ -550,20 +550,20 @@ class _TarjetaPresupuesto extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: cs.error.withValues(alpha: 0.08),
+                  color: cs.alerta.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.warning_amber_rounded,
-                        size: 13, color: cs.error),
+                        size: 13, color: cs.alerta),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       'Excediste tu presupuesto',
                       style: TextStyle(
                           fontSize: 11,
-                          color: cs.error,
+                          color: cs.alerta,
                           fontWeight: FontWeight.w600),
                     ),
                   ],

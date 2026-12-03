@@ -1,17 +1,33 @@
-# lab_gastos
+# Monify
 
-A new Flutter project.
+**Tu dinero, bajo control.** Monify es una aplicación Android para registrar movimientos, organizar el dinero y seguir metas de ahorro. Los datos se guardan en el dispositivo.
 
-## Getting Started
+## Funcionalidades
 
-This project is a starting point for a Flutter application.
+- Registro, búsqueda y filtros de ingresos y gastos, con categorías personalizadas.
+- Presupuesto semanal, cálculo de «Plata para Hoy», estadísticas e insights.
+- Bolsillos, metas de ahorro y registro de fiados por cobrar o pagar.
+- Recordatorios locales y respaldo e importación en JSON.
+- Onboarding guiado y modos claro, oscuro y del sistema.
 
-A few resources to get you started if this is your first Flutter project:
+## Desarrollo en Android
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+El proyecto utiliza Flutter, Dart, Material 3 y SharedPreferences. El entorno validado de referencia usa Flutter 3.44.2, Dart 3.12.2, JDK 17 y Android SDK API 36. Abre un emulador Android o conecta un dispositivo con depuración USB antes de ejecutar la aplicación.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter pub get
+flutter devices
+flutter run -d <id-del-dispositivo>
+```
+
+Para verificar los cambios y obtener un APK debug:
+
+```sh
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+## Estado
+
+La Fase 01 incorpora la identidad de Monify en la interfaz, el launcher y el arranque de Android. El APK debug es el artefacto de validación local.

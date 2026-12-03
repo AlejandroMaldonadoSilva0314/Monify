@@ -5,6 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/monify_brand.dart';
+
 import '../data/gasto_repository.dart';
 import '../models/bolsillo.dart';
 import '../models/fiado.dart';
@@ -50,14 +52,14 @@ class BackupService {
     final datos = await _leerTodo();
     final json = const JsonEncoder.withIndent('  ').convert(datos);
     final dir = await getTemporaryDirectory();
-    final archivo = File('${dir.path}/tuahorro_backup.json');
+    final archivo = File('${dir.path}/monify_backup.json');
     await archivo.writeAsString(json);
     return XFile(archivo.path, mimeType: 'application/json');
   }
 
   Future<void> compartir() async {
     final archivo = await exportar();
-    await Share.shareXFiles([archivo], text: 'Respaldo TuAhorro');
+    await Share.shareXFiles([archivo], text: 'Respaldo ${MonifyBrand.name}');
   }
 
   Future<Map<String, dynamic>?> seleccionarArchivo() async {

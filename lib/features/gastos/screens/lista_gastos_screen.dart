@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/monify_brand.dart';
+import '../../../core/widgets/monify_mark.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
@@ -168,24 +171,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
         toolbarHeight: 60,
         title: Row(
           children: [
-            // Logo badge premium
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: cs.heroGradient,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: cs.primary.withValues(alpha: 0.30),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.savings_rounded,
-                  color: Colors.white, size: 18),
-            ),
+            const MonifyMark(size: 34),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +187,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                   ),
                 ),
                 Text(
-                  'TuAhorro',
+                  MonifyBrand.name,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.4,
@@ -240,61 +226,40 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
         )),
         child: const Icon(Icons.add_rounded),
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF130F22),
-          border: Border(
-            top: BorderSide(
-              color: Colors.white.withValues(alpha: 0.07),
-              width: 0.5,
-            ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (index) {
+          switch (index) {
+            case 1:
+              _navegarA(EstadisticasScreen(repository: widget.repository));
+            case 2:
+              _navegarA(BolsillosScreen(repository: widget.repository));
+            case 3:
+              _mostrarMenuMas();
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined, size: 24),
+            selectedIcon: Icon(Icons.home_rounded, size: 24),
+            label: 'Inicio',
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.30),
-              blurRadius: 24,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: NavigationBar(
-          backgroundColor: Colors.transparent,
-          indicatorColor: const Color(0xFF7B2FF7).withValues(alpha: 0.18),
-          height: 68,
-          selectedIndex: 0,
-          onDestinationSelected: (index) {
-            switch (index) {
-              case 1:
-                _navegarA(EstadisticasScreen(repository: widget.repository));
-              case 2:
-                _navegarA(BolsillosScreen(repository: widget.repository));
-              case 3:
-                _mostrarMenuMas();
-            }
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined, size: 24),
-              selectedIcon: Icon(Icons.home_rounded, size: 24),
-              label: 'Inicio',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined, size: 24),
-              selectedIcon: Icon(Icons.bar_chart_rounded, size: 24),
-              label: 'Estadísticas',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet_outlined, size: 24),
-              selectedIcon: Icon(Icons.account_balance_wallet_rounded, size: 24),
-              label: 'Bolsillos',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.apps_outlined, size: 24),
-              selectedIcon: Icon(Icons.apps_rounded, size: 24),
-              label: 'Más',
-            ),
-          ],
-        ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined, size: 24),
+            selectedIcon: Icon(Icons.bar_chart_rounded, size: 24),
+            label: 'Estadísticas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined, size: 24),
+            selectedIcon: Icon(Icons.account_balance_wallet_rounded, size: 24),
+            label: 'Bolsillos',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.apps_outlined, size: 24),
+            selectedIcon: Icon(Icons.apps_rounded, size: 24),
+            label: 'Más',
+          ),
+        ],
       ),
     );
   }

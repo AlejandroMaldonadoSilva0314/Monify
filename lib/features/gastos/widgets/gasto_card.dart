@@ -25,10 +25,10 @@ class GastoCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final cat = _categoria;
     final esIngreso = gasto.tipo == TipoTransaccion.ingreso;
-    final montoColor = esIngreso ? cs.positivo : cs.error;
+    final montoColor = esIngreso ? cs.positivo : cs.negativo;
     final iconBg = esIngreso
         ? cs.positivo.withValues(alpha: 0.12)
-        : cs.error.withValues(alpha: 0.10);
+        : cs.negativo.withValues(alpha: 0.10);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

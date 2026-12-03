@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/monify_brand.dart';
+import '../../../core/theme/app_design_system.dart';
+import '../../../core/widgets/monify_mark.dart';
+
 import '../data/gasto_repository.dart';
 import '../logic/backup_service.dart';
 import '../logic/notificacion_service.dart';
@@ -119,85 +123,37 @@ class _AjustesScreenState extends State<AjustesScreen> {
   }
 
   Widget _headerPerfil(ColorScheme cs) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.base, AppSpacing.md, AppSpacing.base, AppSpacing.xs,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1B1630), Color(0xFF241B3E)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x1AFFFFFF)),
+        color: cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: cs.outlineVariant),
       ),
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF5B18D4), Color(0xFF8B35F7), Color(0xFFC084FC)],
-                stops: [0.0, 0.55, 1.0],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF7B2FF7).withValues(alpha: 0.40),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.savings_rounded, color: Colors.white, size: 26),
-          ),
-          const SizedBox(width: 16),
+          const MonifyMark(size: 52),
+          const SizedBox(width: AppSpacing.base),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'TuAhorro',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFFFFFFF),
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 2),
+                Text(MonifyBrand.name, style: textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   'Espacio: ${_formatearEspacio(_espacioBytes)}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF9CA3AF),
-                  ),
+                  style: textTheme.bodySmall,
                 ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF7B2FF7).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFF7B2FF7).withValues(alpha: 0.30),
-              ),
-            ),
-            child: const Text(
-              'v1.0.0',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFFA855F7),
-                letterSpacing: 0.2,
-              ),
-            ),
-          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text('v1.0.0', style: textTheme.labelMedium),
         ],
       ),
     );
@@ -604,7 +560,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
     final cs = Theme.of(context).colorScheme;
     return ListTile(
       leading: _iconContainer(Icons.info_rounded, cs),
-      title: const Text('Acerca de TuAhorro'),
+      title: const Text('Acerca de ${MonifyBrand.name}'),
       trailing: _chevron(cs),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const AcercaDeScreen()),
@@ -620,7 +576,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
       trailing: _chevron(cs),
       onTap: () => _mostrarTextoLegal(
         'Política de privacidad',
-        'TuAhorro respeta tu privacidad.\n\n'
+        '${MonifyBrand.name} respeta tu privacidad.\n\n'
         '• Todos tus datos se almacenan localmente en tu dispositivo.\n'
         '• No recopilamos, transmitimos ni compartimos información personal.\n'
         '• No utilizamos servicios de análisis ni rastreo.\n'
@@ -638,9 +594,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
       trailing: _chevron(cs),
       onTap: () => _mostrarTextoLegal(
         'Términos y condiciones',
-        'Al usar TuAhorro aceptas los siguientes términos:\n\n'
+        'Al usar ${MonifyBrand.name} aceptas los siguientes términos:\n\n'
         '• La app se proporciona "tal cual", sin garantías.\n'
-        '• TuAhorro es una herramienta de registro personal y no constituye asesoría financiera.\n'
+        '• ${MonifyBrand.name} es una herramienta de registro personal y no constituye asesoría financiera.\n'
         '• Eres responsable de la exactitud de los datos que ingreses.\n'
         '• No nos hacemos responsables por pérdida de datos debido a fallos del dispositivo.\n'
         '• Te recomendamos hacer respaldos periódicos desde Ajustes > Exportar respaldo.\n\n'

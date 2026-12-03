@@ -300,8 +300,8 @@ class _ResumenFiados extends StatelessWidget {
                 child: _MiniResumen(
                   label: 'Yo debo',
                   monto: porPagar,
-                  color: colorScheme.error,
-                  fondo: colorScheme.errorContainer.withValues(alpha: 0.3),
+                  color: colorScheme.negativo,
+                  fondo: colorScheme.negativoContainer.withValues(alpha: 0.3),
                   icono: Icons.arrow_upward_rounded,
                 ),
               ),
@@ -405,7 +405,7 @@ class _FiadoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final esCobrar = fiado.tipo == TipoFiado.porCobrar;
-    final color = esCobrar ? colorScheme.positivo : colorScheme.error;
+    final color = esCobrar ? colorScheme.positivo : colorScheme.negativo;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -423,7 +423,7 @@ class _FiadoCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: esCobrar
                   ? colorScheme.positivoContainer
-                  : colorScheme.errorContainer.withValues(alpha: 0.4),
+                  : colorScheme.negativoContainer.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(

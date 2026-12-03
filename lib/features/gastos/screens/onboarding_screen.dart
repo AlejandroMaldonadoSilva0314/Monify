@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/monify_brand.dart';
+import '../../../core/widgets/monify_mark.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -188,10 +191,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso1Bienvenida(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.savings_rounded,
-      titulo: 'Bienvenido a TuAhorro',
+      icono: const MonifyMark(size: 96),
+      titulo: 'Bienvenido a ${MonifyBrand.name}',
       descripcion:
-          'Tu app de finanzas personales.\n\n'
+          '${MonifyBrand.tagline}\n\n'
           '"Plata para Hoy" te muestra cuánto puedes gastar hoy '
           'basado en tu presupuesto semanal y lo que ya gastaste. '
           'Así siempre sabes si vas bien o te estás pasando.',
@@ -203,7 +206,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso2Presupuesto(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.account_balance_wallet_rounded,
+      icono: _iconoPaso(Icons.account_balance_wallet_rounded, cs),
       titulo: 'Tu presupuesto semanal',
       descripcion:
           '¿Cuánto quieres gastar por semana?\n'
@@ -235,7 +238,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso3Bolsillo(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.wallet_rounded,
+      icono: _iconoPaso(Icons.wallet_rounded, cs),
       titulo: 'Crea un bolsillo',
       descripcion:
           'Los bolsillos separan tu plata por propósito.\n'
@@ -275,7 +278,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso4Transaccion(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.receipt_long_rounded,
+      icono: _iconoPaso(Icons.receipt_long_rounded, cs),
       titulo: 'Registra tu primer gasto',
       descripcion: '¿En qué gastaste hoy?',
       cs: cs,
@@ -328,7 +331,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso5Resumen(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.check_circle_rounded,
+      icono: _iconoPaso(Icons.check_circle_rounded, cs),
       titulo: '¡Todo listo!',
       descripcion: 'Tu app está configurada.',
       cs: cs,
@@ -417,8 +420,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  Widget _iconoPaso(IconData icono, ColorScheme cs) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+      ),
+      child: Icon(icono, size: 48, color: cs.onPrimaryContainer),
+    );
+  }
+
   Widget _pasoBase({
-    required IconData icono,
+    required Widget icono,
     required String titulo,
     required String descripcion,
     required ColorScheme cs,
@@ -426,53 +440,62 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required VoidCallback onBoton,
     Widget? contenidoExtra,
   }) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          const Spacer(flex: 1),
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
+    final textTheme = Theme.of(context).textTheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 2 * AppSpacing.xl)
+                  .clamp(0.0, double.infinity),
             ),
-            child: Icon(icono, size: 56, color: cs.primary),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            titulo,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: cs.onSurface,
-              letterSpacing: -0.5,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xl),
+                  child: Column(
+                    children: [
+                      icono,
+                      const SizedBox(height: AppSpacing.xxl),
+                      Text(
+                        titulo,
+                        style: textTheme.displayMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        descripcion,
+                        style: textTheme.bodyLarge?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (contenidoExtra != null) ...[
+                        const SizedBox(height: AppSpacing.xl),
+                        contenidoExtra,
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xl),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: onBoton,
+                      child: Text(boton),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 12),
-          Text(
-            descripcion,
-            style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant, height: 1.5),
-            textAlign: TextAlign.center,
-          ),
-          if (contenidoExtra != null) ...[
-            const SizedBox(height: 28),
-            contenidoExtra,
-          ],
-          const Spacer(flex: 2),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: onBoton,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: Text(boton, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

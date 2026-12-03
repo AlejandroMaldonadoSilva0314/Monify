@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/monify_brand.dart';
+import '../../../core/widgets/monify_mark.dart';
+
 class AcercaDeScreen extends StatelessWidget {
   const AcercaDeScreen({super.key});
 
@@ -14,17 +17,10 @@ class AcercaDeScreen extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.savings_rounded, size: 56, color: cs.primary),
-          ),
+          const Center(child: MonifyMark(size: 88)),
           const SizedBox(height: 20),
           Text(
-            'TuAhorro',
+            MonifyBrand.name,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -42,8 +38,7 @@ class AcercaDeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           Text(
-            'Tu compañero para controlar gastos, organizar tu dinero '
-            'en bolsillos y alcanzar tus metas de ahorro.',
+            MonifyBrand.tagline,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
           ),
@@ -69,7 +64,7 @@ class AcercaDeScreen extends StatelessWidget {
           Divider(color: cs.outlineVariant.withValues(alpha: 0.2)),
           const SizedBox(height: 16),
           Text(
-            '© 2026 TuAhorro',
+            '© 2026 ${MonifyBrand.name}',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,

@@ -357,10 +357,10 @@ class _TarjetaMayorCategoria extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: cs.error.withValues(alpha: 0.10),
+              color: cs.negativo.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            child: Icon(Icons.trending_up_rounded, color: cs.error, size: 22),
+            child: Icon(Icons.trending_up_rounded, color: cs.negativo, size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -384,7 +384,7 @@ class _TarjetaMayorCategoria extends StatelessWidget {
             Formatos.moneda(monto),
             style: TextStyle(
                 fontWeight: FontWeight.w800,
-                color: cs.error,
+                color: cs.negativo,
                 fontSize: 15),
           ),
         ],

@@ -34,7 +34,12 @@ void main() {
       expect(initializationCount, 1);
       final onboarding = find.byType(OnboardingScreen);
       expect(onboarding, findsOneWidget);
-      expect(find.text('Bienvenido a TuAhorro'), findsOneWidget);
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
+        'Monify',
+      );
+      expect(find.textContaining('Tu dinero, bajo control.'), findsOneWidget);
+      expect(find.text('Bienvenido a Monify'), findsOneWidget);
       expect(find.byType(ListaGastosScreen), findsNothing);
       expect(
         Localizations.localeOf(tester.element(onboarding)),

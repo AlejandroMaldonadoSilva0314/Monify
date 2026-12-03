@@ -259,7 +259,7 @@ class _BolsilloCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
-                            color: esPositivo ? colorScheme.positivo : colorScheme.error,
+                            color: esPositivo ? colorScheme.positivo : colorScheme.negativo,
                           ),
                         ),
                       ],
@@ -297,7 +297,7 @@ class _BolsilloCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: esPositivo ? colorScheme.positivo : colorScheme.error,
+                        color: esPositivo ? colorScheme.positivo : colorScheme.negativo,
                       ),
                     ),
                   ],
@@ -312,7 +312,7 @@ class _BolsilloCard extends StatelessWidget {
                       : (esPositivo ? 1.0 : 0.0),
                   minHeight: 6,
                   backgroundColor: colorScheme.surfaceContainerHighest,
-                  color: esPositivo ? colorScheme.positivo : colorScheme.error,
+                  color: esPositivo ? colorScheme.positivo : colorScheme.negativo,
                 ),
               ),
             ],

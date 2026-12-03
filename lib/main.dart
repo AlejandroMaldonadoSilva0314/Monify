@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme/app_theme.dart';
+import 'core/monify_brand.dart';
 import 'features/gastos/data/gasto_repository_local.dart';
 import 'features/gastos/logic/notificacion_service.dart';
 import 'features/gastos/logic/settings_service.dart';
@@ -13,19 +14,19 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await NotificacionService().init();
   final settings = await SettingsService().cargar();
-  runApp(TuAhorroApp(initialSettings: settings));
+  runApp(MonifyApp(initialSettings: settings));
 }
 
-class TuAhorroApp extends StatefulWidget {
-  const TuAhorroApp({super.key, required this.initialSettings});
+class MonifyApp extends StatefulWidget {
+  const MonifyApp({super.key, required this.initialSettings});
 
   final AppSettings initialSettings;
 
   @override
-  State<TuAhorroApp> createState() => _TuAhorroAppState();
+  State<MonifyApp> createState() => _MonifyAppState();
 }
 
-class _TuAhorroAppState extends State<TuAhorroApp> {
+class _MonifyAppState extends State<MonifyApp> {
   late AppSettings _settings;
 
   @override
@@ -52,7 +53,7 @@ class _TuAhorroAppState extends State<TuAhorroApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'TuAhorro',
+      title: MonifyBrand.name,
       debugShowCheckedModeBanner: false,
       locale: const Locale('es', 'CO'),
       supportedLocales: const [Locale('es', 'CO')],
