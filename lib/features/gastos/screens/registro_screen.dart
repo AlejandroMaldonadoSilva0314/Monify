@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../models/bolsillo.dart';
 import '../models/categoria.dart';
@@ -86,7 +86,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
     final transaccion = Gasto(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       titulo: _tituloController.text.trim(),
-      monto: double.parse(_montoController.text.replaceAll(',', '.')),
+      monto: Montos.interpretar(_montoController.text)!,
       categoriaId: _categoriaId,
       tipo: _tipo,
       fecha: DateTime.now(),
@@ -197,20 +197,16 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                       decimal: true,
                                     ),
                                 textInputAction: TextInputAction.next,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9.,]'),
-                                  ),
-                                ],
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
                                     return 'Escribe el monto.';
                                   }
-                                  final parsed = double.tryParse(
-                                    value.replaceAll(',', '.'),
+                                  final parsed = Montos.interpretar(
+                                    value,
+                                    admiteNegativo: true,
                                   );
-                                  if (parsed == null || !parsed.isFinite) {
-                                    return 'Ingresa un número válido.';
+                                  if (parsed == null) {
+                                    return 'Usa el formato 15.000 o 15.000,50.';
                                   }
                                   if (parsed <= 0) {
                                     return 'El monto debe ser mayor a cero.';

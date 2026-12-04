@@ -5,6 +5,9 @@ import '../../../core/utils/formatos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
+import '../logic/settings_service.dart';
+import '../models/app_settings.dart';
+import '../models/gasto.dart';
 import '../models/categoria.dart';
 
 class InsightsScreen extends StatefulWidget {
@@ -32,12 +35,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final results = await Future.wait([
       widget.repository.obtenerGastos(),
       widget.repository.obtenerCategorias(),
+      SettingsService().cargar(),
     ]);
-    final gastos = results[0] as List;
+    final gastos = results[0] as List<Gasto>;
     _categorias = results[1] as List<Categoria>;
     final resultado = InsightsCalculator(
+      inicio: (results[2] as AppSettings).diaInicioSemana,
       nombreCategoria: _nombreCategoria,
-    ).calcular(gastos.cast());
+    ).calcular(gastos);
     if (mounted) {
       setState(() {
         _insight = resultado;

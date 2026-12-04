@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
 import '../../../core/widgets/finance_components.dart';
+import 'editar_presupuesto.dart';
 
 class DashboardResumen extends StatelessWidget {
   const DashboardResumen({
@@ -30,32 +31,7 @@ class DashboardResumen extends StatelessWidget {
   final ValueChanged<double> onEditarPresupuesto;
 
   Future<void> _mostrarPresupuesto(BuildContext context) async {
-    var texto = presupuestoSemanal > 0
-        ? presupuestoSemanal.toStringAsFixed(0)
-        : '';
-    final valor = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Presupuesto semanal'),
-        content: TextFormField(
-          initialValue: texto,
-          onChanged: (value) => texto = value,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Monto semanal (COP)'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, double.tryParse(texto) ?? 0),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
+    final valor = await editarPresupuesto(context, presupuestoSemanal);
     if (valor != null && valor >= 0 && context.mounted) {
       onEditarPresupuesto(valor);
     }
@@ -72,9 +48,10 @@ class DashboardResumen extends StatelessWidget {
       (true, true) => 'Saldo negativo y presupuesto agotado',
       (true, false) => 'Saldo general negativo',
       (false, true) => 'Presupuesto agotado',
+      _ when saldo == 0 => 'Sin saldo disponible',
       _ =>
         tienePresupuesto
-            ? 'Disponible semanal repartido entre los días restantes'
+            ? 'Según tu saldo, tu presupuesto y los días restantes'
             : 'Estimación según tu saldo y los días restantes',
     };
 

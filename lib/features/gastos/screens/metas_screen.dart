@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../models/meta_ahorro.dart';
@@ -44,38 +44,49 @@ class _MetasScreenState extends State<MetasScreen> {
   Future<void> _crearOEditar({MetaAhorro? existente}) async {
     final nombreCtrl = TextEditingController(text: existente?.nombre ?? '');
     final objetivoCtrl = TextEditingController(
-      text: existente != null ? existente.montoObjetivo.toStringAsFixed(0) : '',
+      text: existente != null ? Montos.paraEditar(existente.montoObjetivo) : '',
     );
 
+    final form = GlobalKey<FormState>();
     final resultado = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(existente != null ? 'Editar meta' : 'Nueva meta'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nombreCtrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nombre *',
-                hintText: 'Ej: Viaje, Emergencias, Celular...',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: objetivoCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        content: Form(
+          key: form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nombreCtrl,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre *',
+                    hintText: 'Ej: Viaje, Emergencias, Celular...',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: objetivoCtrl,
+                  validator: (valor) => Montos.validar(
+                    valor,
+                    admiteVacio: false,
+                    admiteCero: false,
+                    admiteNegativo: false,
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Monto objetivo *',
+                    prefixText: '\$ ',
+                  ),
+                ),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Monto objetivo *',
-                prefixText: '\$ ',
-              ),
             ),
-          ],
+          ),
         ),
         actions: [
           TextButton(
@@ -85,11 +96,7 @@ class _MetasScreenState extends State<MetasScreen> {
           FilledButton(
             onPressed: () {
               if (nombreCtrl.text.trim().isEmpty) return;
-              if (double.tryParse(objetivoCtrl.text.replaceAll(',', '.')) ==
-                  null) {
-                return;
-              }
-              Navigator.pop(ctx, true);
+              if (form.currentState!.validate()) Navigator.pop(ctx, true);
             },
             child: const Text('Guardar'),
           ),
@@ -99,7 +106,7 @@ class _MetasScreenState extends State<MetasScreen> {
 
     if (resultado != true) return;
 
-    final objetivo = double.parse(objetivoCtrl.text.replaceAll(',', '.'));
+    final objetivo = Montos.interpretar(objetivoCtrl.text)!;
 
     if (existente != null) {
       await widget.repository.actualizarMeta(
@@ -124,28 +131,39 @@ class _MetasScreenState extends State<MetasScreen> {
   Future<void> _abonar(MetaAhorro meta) async {
     final controller = TextEditingController();
 
+    final form = GlobalKey<FormState>();
     final resultado = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Abonar a "${meta.nombre}"'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Faltante: ${Formatos.moneda(meta.faltante)}'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        content: Form(
+          key: form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Faltante: ${Formatos.moneda(meta.faltante)}'),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: controller,
+                  validator: (valor) => Montos.validar(
+                    valor,
+                    admiteVacio: false,
+                    admiteCero: false,
+                    admiteNegativo: false,
+                  ),
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Monto a abonar',
+                    prefixText: '\$ ',
+                  ),
+                ),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Monto a abonar',
-                prefixText: '\$ ',
-              ),
             ),
-          ],
+          ),
         ),
         actions: [
           TextButton(
@@ -154,11 +172,7 @@ class _MetasScreenState extends State<MetasScreen> {
           ),
           FilledButton(
             onPressed: () {
-              if (double.tryParse(controller.text.replaceAll(',', '.')) ==
-                  null) {
-                return;
-              }
-              Navigator.pop(ctx, true);
+              if (form.currentState!.validate()) Navigator.pop(ctx, true);
             },
             child: const Text('Abonar'),
           ),
@@ -168,8 +182,18 @@ class _MetasScreenState extends State<MetasScreen> {
 
     if (resultado != true) return;
 
-    final abono = double.parse(controller.text.replaceAll(',', '.'));
-    final nuevoActual = meta.montoActual + abono;
+    final abono = Montos.interpretar(controller.text)!;
+    final nuevoActual = Montos.suma([meta.montoActual, abono]);
+    if (!Montos.valido(nuevoActual)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('El total ahorrado supera el importe admitido.'),
+          ),
+        );
+      }
+      return;
+    }
     final completada = nuevoActual >= meta.montoObjetivo;
 
     await widget.repository.actualizarMeta(
@@ -214,8 +238,8 @@ class _MetasScreenState extends State<MetasScreen> {
     final cs = Theme.of(context).colorScheme;
     final activas = _activas;
     final completadas = _completadas;
-    final ahorrado = _metas.fold(0.0, (sum, meta) => sum + meta.montoActual);
-    final objetivo = _metas.fold(0.0, (sum, meta) => sum + meta.montoObjetivo);
+    final ahorrado = Montos.suma(_metas.map((meta) => meta.montoActual));
+    final objetivo = Montos.suma(_metas.map((meta) => meta.montoObjetivo));
     return Scaffold(
       appBar: AppBar(title: const Text('Metas de ahorro')),
       body: _cargando

@@ -1,3 +1,4 @@
+import '../../../core/utils/montos.dart';
 import '../models/gasto.dart';
 
 class EstadisticasMensuales {
@@ -22,26 +23,38 @@ class EstadisticasMensuales {
 
 class EstadisticasCalculator {
   EstadisticasMensuales calcular(List<Gasto> gastos, int anio, int mes) {
-    final delMes = gastos.where((g) => g.fecha.year == anio && g.fecha.month == mes).toList();
+    final delMes = gastos.where((g) {
+      final fecha = g.fecha.toLocal();
+      return fecha.year == anio && fecha.month == mes;
+    }).toList();
 
     final soloGastos = delMes.where((g) => g.tipo == TipoTransaccion.gasto);
     final soloIngresos = delMes.where((g) => g.tipo == TipoTransaccion.ingreso);
 
-    final totalGastos = soloGastos.fold(0.0, (s, g) => s + g.monto);
-    final totalIngresos = soloIngresos.fold(0.0, (s, g) => s + g.monto);
+    final totalGastos = Montos.suma(soloGastos.map((g) => g.monto));
+    final totalIngresos = Montos.suma(soloIngresos.map((g) => g.monto));
 
-    final porCategoria = <String, double>{};
+    final centavosPorCategoria = <String, int>{};
     for (final g in soloGastos) {
-      porCategoria[g.categoriaId] = (porCategoria[g.categoriaId] ?? 0) + g.monto;
+      centavosPorCategoria.update(
+        g.categoriaId,
+        (s) => s + Montos.centavos(g.monto),
+        ifAbsent: () => Montos.centavos(g.monto),
+      );
     }
 
+    final porCategoria = centavosPorCategoria.map(
+      (id, monto) => MapEntry(id, Montos.desdeCentavos(monto)),
+    );
     final ordenadas = porCategoria.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return EstadisticasMensuales(
       totalGastos: totalGastos,
       totalIngresos: totalIngresos,
-      ahorroNeto: totalIngresos - totalGastos,
+      ahorroNeto: Montos.desdeCentavos(
+        Montos.centavos(totalIngresos) - Montos.centavos(totalGastos),
+      ),
       categoriaMayorGastoId: ordenadas.isNotEmpty ? ordenadas.first.key : null,
       montoMayorCategoria: ordenadas.isNotEmpty ? ordenadas.first.value : 0,
       top3Categorias: ordenadas.take(3).toList(),

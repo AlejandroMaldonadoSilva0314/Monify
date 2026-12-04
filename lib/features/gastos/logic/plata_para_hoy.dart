@@ -1,28 +1,29 @@
-/// Calcula cuánto puede gastar el usuario hoy sin descuadrar su semana.
-///
-/// v1: saldo ÷ días restantes de la semana.
-/// Futuras versiones pueden recibir un presupuesto semanal personalizado.
+import 'dart:math' as math;
+
+import '../../../core/utils/montos.dart';
+import '../models/app_settings.dart';
+import 'semana_financiera.dart';
+
 class PlataParaHoy {
-  PlataParaHoy({DateTime? ahora}) : _ahora = ahora ?? DateTime.now();
+  PlataParaHoy({DateTime? ahora, DiaSemana inicio = DiaSemana.lunes})
+    : semana = SemanaFinanciera(ahora: ahora, inicio: inicio);
 
-  final DateTime _ahora;
+  final SemanaFinanciera semana;
 
-  /// Días que faltan para terminar la semana (lunes = 1 … domingo = 7).
-  /// Domingo → 1 para evitar división por cero y que el usuario
-  /// vea lo que le queda solo para hoy.
-  int get diasRestantes {
-    final faltan = DateTime.daysPerWeek - _ahora.weekday;
-    return faltan == 0 ? 1 : faltan + 1; // +1 porque hoy cuenta
-  }
+  int get diasRestantes => semana.diasRestantes;
 
-  /// Monto disponible para gastar hoy.
-  /// Si hay presupuesto semanal, usa [disponibleSemanal] en vez de [saldo].
+  /// Reparte el saldo utilizable sin excederlo, incluso al mostrar centavos.
+  /// La app actual carece de un indicador de reserva por bolsillo.
   double calcular({
     required double saldo,
     double? disponibleSemanal,
+    double saldoReservado = 0,
   }) {
-    final base = disponibleSemanal ?? saldo;
-    if (base <= 0) return 0;
-    return base / diasRestantes;
+    final disponible =
+        Montos.centavos(saldo) - math.max(0, Montos.centavos(saldoReservado));
+    final utilizable = disponibleSemanal == null
+        ? disponible
+        : math.min(disponible, Montos.centavos(disponibleSemanal));
+    return Montos.desdeCentavos(math.max(0, utilizable) ~/ diasRestantes);
   }
 }

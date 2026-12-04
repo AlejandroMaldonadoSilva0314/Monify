@@ -1,14 +1,15 @@
+import '../../../core/utils/montos.dart';
 import '../models/bolsillo.dart';
 import '../models/gasto.dart';
 
 double saldoBolsillo(Bolsillo bolsillo, Iterable<Gasto> movimientos) {
-  var saldo = bolsillo.saldoInicial;
+  var saldo = Montos.centavos(bolsillo.saldoInicial);
   for (final movimiento in movimientos.where(
     (gasto) => gasto.bolsilloId == bolsillo.id,
   )) {
     saldo += movimiento.tipo == TipoTransaccion.ingreso
-        ? movimiento.monto
-        : -movimiento.monto;
+        ? Montos.centavos(movimiento.monto)
+        : -Montos.centavos(movimiento.monto);
   }
-  return saldo;
+  return Montos.desdeCentavos(saldo);
 }

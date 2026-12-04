@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../models/fiado.dart';
@@ -40,13 +40,12 @@ class _FiadosScreenState extends State<FiadosScreen> {
   List<Fiado> get _pendientes => _fiados.where((f) => !f.pagado).toList();
   List<Fiado> get _saldados => _fiados.where((f) => f.pagado).toList();
 
-  double _total(TipoFiado tipo) => _pendientes
-      .where((f) => f.tipo == tipo)
-      .fold(0.0, (sum, f) => sum + f.monto);
+  double _total(TipoFiado tipo) =>
+      Montos.suma(_pendientes.where((f) => f.tipo == tipo).map((f) => f.monto));
 
   double get _porCobrar => _total(TipoFiado.porCobrar);
   double get _porPagar => _total(TipoFiado.porPagar);
-  double get _balanceNeto => _porCobrar - _porPagar;
+  double get _balanceNeto => Montos.suma([_porCobrar, -_porPagar]);
 
   Future<void> _marcarPagado(Fiado fiado) async {
     await widget.repository.actualizarFiado(fiado.copyWith(pagado: true));
@@ -82,67 +81,71 @@ class _FiadosScreenState extends State<FiadosScreen> {
   Future<void> _mostrarFormulario({Fiado? existente}) async {
     final nombreCtrl = TextEditingController(text: existente?.nombre ?? '');
     final montoCtrl = TextEditingController(
-      text: existente != null ? existente.monto.toStringAsFixed(0) : '',
+      text: existente != null ? Montos.paraEditar(existente.monto) : '',
     );
     final notaCtrl = TextEditingController(text: existente?.nota ?? '');
     var tipo = existente?.tipo ?? TipoFiado.porCobrar;
 
+    final form = GlobalKey<FormState>();
     final resultado = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(existente != null ? 'Editar fiado' : 'Nuevo fiado'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SegmentedButton<TipoFiado>(
-                  segments: const [
-                    ButtonSegment(
-                      value: TipoFiado.porCobrar,
-                      label: Text('Me deben'),
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SegmentedButton<TipoFiado>(
+                    segments: const [
+                      ButtonSegment(
+                        value: TipoFiado.porCobrar,
+                        label: Text('Me deben'),
+                      ),
+                      ButtonSegment(
+                        value: TipoFiado.porPagar,
+                        label: Text('Yo debo'),
+                      ),
+                    ],
+                    selected: {tipo},
+                    onSelectionChanged: (s) =>
+                        setDialogState(() => tipo = s.first),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nombreCtrl,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre *',
+                      hintText: 'Ej: Juan, María...',
                     ),
-                    ButtonSegment(
-                      value: TipoFiado.porPagar,
-                      label: Text('Yo debo'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: montoCtrl,
+                    validator: (valor) => Montos.validar(valor),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                  ],
-                  selected: {tipo},
-                  onSelectionChanged: (s) =>
-                      setDialogState(() => tipo = s.first),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: nombreCtrl,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre *',
-                    hintText: 'Ej: Juan, María...',
+                    decoration: const InputDecoration(
+                      labelText: 'Monto *',
+                      prefixText: '\$ ',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: montoCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Monto *',
-                    prefixText: '\$ ',
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notaCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Nota (opcional)',
+                      hintText: 'Ej: Para el almuerzo del viernes',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notaCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Nota (opcional)',
-                    hintText: 'Ej: Para el almuerzo del viernes',
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -153,11 +156,7 @@ class _FiadosScreenState extends State<FiadosScreen> {
             FilledButton(
               onPressed: () {
                 if (nombreCtrl.text.trim().isEmpty) return;
-                if (double.tryParse(montoCtrl.text.replaceAll(',', '.')) ==
-                    null) {
-                  return;
-                }
-                Navigator.pop(ctx, true);
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
               },
               child: const Text('Guardar'),
             ),
@@ -168,7 +167,7 @@ class _FiadosScreenState extends State<FiadosScreen> {
 
     if (resultado != true) return;
 
-    final monto = double.parse(montoCtrl.text.replaceAll(',', '.'));
+    final monto = Montos.interpretar(montoCtrl.text)!;
     final nota = notaCtrl.text.trim().isEmpty ? null : notaCtrl.text.trim();
 
     if (existente != null) {

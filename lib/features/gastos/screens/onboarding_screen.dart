@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../core/monify_brand.dart';
 import '../../../core/widgets/monify_mark.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
 import '../data/gasto_repository.dart';
 import '../logic/settings_service.dart';
+import '../logic/plata_para_hoy.dart';
+import '../logic/presupuesto_semanal.dart';
 import '../models/app_settings.dart';
 import '../models/bolsillo.dart';
 import '../models/categoria.dart';
@@ -40,7 +43,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool _txRegistrada = false;
 
-  double _presupuestoFinal = 0;
+  double? _presupuestoFinal;
+  double? _estimadoDiario;
+  String? _errorPresupuesto;
+  String? _errorBolsillo;
+  String? _errorTransaccion;
   String? _bolsilloNombre;
   String? _txTitulo;
   double? _txMonto;
@@ -70,47 +77,69 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _completarOnboarding() async {
+    final presupuesto = _presupuestoFinal;
+    if (presupuesto != null) {
+      await widget.repository.guardarPresupuestoSemanal(presupuesto);
+    }
     final settings = (await _settingsService.cargar()).copyWith(
       onboardingCompletado: true,
-      presupuestoSemanal: _presupuestoFinal,
     );
-    await _settingsService.guardar(settings);
-    if (_presupuestoFinal > 0) {
-      await widget.repository.guardarPresupuestoSemanal(_presupuestoFinal);
-    }
-    widget.onCompleted(settings);
+    await _settingsService.guardar(
+      settings,
+      incluirApariencia: false,
+      incluirPresupuesto: false,
+    );
+    if (mounted) widget.onCompleted(settings);
   }
 
-  Future<void> _guardarPresupuesto() async {
-    final monto =
-        double.tryParse(_presupuestoController.text.replaceAll(',', '.')) ?? 0;
-    _presupuestoFinal = monto;
+  void _guardarPresupuesto() {
+    final texto = _presupuestoController.text.trim();
+    final error = Montos.validar(texto, admiteVacio: true, admiteCero: true);
+    setState(() => _errorPresupuesto = error);
+    if (error != null) return;
+    _presupuestoFinal = Montos.interpretar(texto);
     _siguiente();
   }
 
   Future<void> _guardarBolsillo() async {
     final nombre = _bolsilloNombreController.text.trim();
-    if (nombre.isNotEmpty) {
-      final saldo =
-          double.tryParse(_bolsilloMontoController.text.replaceAll(',', '.')) ??
-          0;
+    final texto = _bolsilloMontoController.text.trim();
+    if (nombre.isNotEmpty || texto.isNotEmpty) {
+      final error = Montos.validar(
+        texto,
+        admiteVacio: true,
+        admiteCero: true,
+        admiteNegativo: true,
+      );
+      setState(
+        () => _errorBolsillo =
+            error ??
+            (nombre.isEmpty ? 'Escribe el nombre del bolsillo.' : null),
+      );
+      if (_errorBolsillo != null) return;
       await widget.repository.agregarBolsillo(
         Bolsillo(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           nombre: nombre,
-          saldoInicial: saldo,
+          saldoInicial: Montos.interpretar(texto, admiteNegativo: true) ?? 0,
         ),
       );
       _bolsilloNombre = nombre;
     }
-    _siguiente();
+    if (mounted) _siguiente();
   }
 
   Future<void> _guardarTransaccion() async {
     final titulo = _txTituloController.text.trim();
-    final monto =
-        double.tryParse(_txMontoController.text.replaceAll(',', '.')) ?? 0;
-    if (titulo.isNotEmpty && monto > 0) {
+    final texto = _txMontoController.text.trim();
+    if (titulo.isNotEmpty || texto.isNotEmpty) {
+      final error = Montos.validar(texto);
+      setState(
+        () => _errorTransaccion =
+            error ?? (titulo.isEmpty ? 'Escribe una descripción.' : null),
+      );
+      if (_errorTransaccion != null) return;
+      final monto = Montos.interpretar(texto)!;
       await widget.repository.agregarGasto(
         Gasto(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -122,9 +151,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
       _txTitulo = titulo;
       _txMonto = monto;
-      setState(() => _txRegistrada = true);
+      _txRegistrada = true;
     }
-    _siguiente();
+
+    final settings = await _settingsService.cargar();
+    final presupuesto = _presupuestoFinal ?? settings.presupuestoSemanal;
+    if (presupuesto > 0) {
+      final movimientos = await widget.repository.obtenerGastos();
+      final ahora = DateTime.now();
+      final inicio = settings.diaInicioSemana;
+      final saldo = Montos.suma(
+        movimientos.map(
+          (g) => g.tipo == TipoTransaccion.ingreso ? g.monto : -g.monto,
+        ),
+      );
+      final restante = PresupuestoSemanal(
+        ahora: ahora,
+        inicio: inicio,
+      ).disponible(presupuesto: presupuesto, gastos: movimientos);
+      _estimadoDiario = PlataParaHoy(
+        ahora: ahora,
+        inicio: inicio,
+      ).calcular(saldo: saldo, disponibleSemanal: restante);
+    }
+    if (mounted) setState(_siguiente);
   }
 
   @override
@@ -236,10 +286,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: TextField(
           controller: _presupuestoController,
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-          ],
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 32,
@@ -247,8 +294,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             color: cs.primary,
             letterSpacing: -0.5,
           ),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             prefixText: '\$ ',
+            errorText: _errorPresupuesto,
             hintText: '150000',
           ),
         ),
@@ -282,12 +330,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _bolsilloMontoController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-              ],
-              decoration: const InputDecoration(
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
                 prefixText: '\$ ',
+                errorText: _errorBolsillo,
                 labelText: 'Saldo inicial (opcional)',
                 hintText: '0',
               ),
@@ -321,12 +369,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _txMontoController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-              ],
-              decoration: const InputDecoration(
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
                 prefixText: '\$ ',
+                errorText: _errorTransaccion,
                 labelText: 'Monto',
                 hintText: '12000',
               ),
@@ -371,18 +419,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_presupuestoFinal > 0)
+              if ((_presupuestoFinal ?? 0) > 0)
                 _resumenItem(
                   Icons.account_balance_wallet_rounded,
                   'Presupuesto semanal',
-                  '\$${_presupuestoFinal.toStringAsFixed(0)}',
+                  Formatos.moneda(_presupuestoFinal!),
                   cs,
                 ),
-              if (_presupuestoFinal > 0)
+              if (_estimadoDiario != null)
                 _resumenItem(
                   Icons.today_rounded,
                   'Plata para Hoy',
-                  '\$${(_presupuestoFinal / 7).toStringAsFixed(0)}',
+                  Formatos.moneda(_estimadoDiario!),
                   cs,
                 ),
               if (_bolsilloNombre != null)
@@ -396,10 +444,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _resumenItem(
                   Icons.receipt_long_rounded,
                   'Primer gasto',
-                  '$_txTitulo - \$${_txMonto?.toStringAsFixed(0) ?? '0'}',
+                  '$_txTitulo · ${Formatos.moneda(_txMonto!)}',
                   cs,
                 ),
-              if (_presupuestoFinal == 0 &&
+              if ((_presupuestoFinal ?? 0) == 0 &&
+                  _estimadoDiario == null &&
                   _bolsilloNombre == null &&
                   !_txRegistrada)
                 Text(

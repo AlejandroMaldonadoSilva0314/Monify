@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../logic/saldo_bolsillo.dart';
@@ -47,42 +47,52 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
   Future<void> _mostrarDialogo({Bolsillo? existente}) async {
     final nombreCtrl = TextEditingController(text: existente?.nombre ?? '');
     final saldoCtrl = TextEditingController(
-      text: existente != null && existente.saldoInicial > 0
-          ? existente.saldoInicial.toStringAsFixed(0)
-          : '',
+      text: existente != null ? Montos.paraEditar(existente.saldoInicial) : '',
     );
     final esEdicion = existente != null;
 
+    final form = GlobalKey<FormState>();
     final resultado = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(esEdicion ? 'Editar bolsillo' : 'Nuevo bolsillo'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nombreCtrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nombre',
-                hintText: 'Ej: Comida, Transporte, Ahorro...',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: saldoCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        content: Form(
+          key: form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nombreCtrl,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre',
+                    hintText: 'Ej: Comida, Transporte, Ahorro...',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: saldoCtrl,
+                  validator: (valor) => Montos.validar(
+                    valor,
+                    admiteVacio: true,
+                    admiteCero: true,
+                    admiteNegativo: true,
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Saldo inicial',
+                    prefixText: '\$ ',
+                    hintText: '0',
+                  ),
+                ),
               ],
-              decoration: const InputDecoration(
-                labelText: 'Saldo inicial',
-                prefixText: '\$ ',
-                hintText: '0',
-              ),
             ),
-          ],
+          ),
         ),
         actions: [
           TextButton(
@@ -92,7 +102,7 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
           FilledButton(
             onPressed: () {
               if (nombreCtrl.text.trim().isEmpty) return;
-              Navigator.pop(ctx, true);
+              if (form.currentState!.validate()) Navigator.pop(ctx, true);
             },
             child: const Text('Guardar'),
           ),
@@ -103,7 +113,7 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
     if (resultado != true) return;
 
     final nombre = nombreCtrl.text.trim();
-    final saldo = double.tryParse(saldoCtrl.text.replaceAll(',', '.')) ?? 0;
+    final saldo = Montos.interpretar(saldoCtrl.text, admiteNegativo: true) ?? 0;
 
     if (esEdicion) {
       await widget.repository.actualizarBolsillo(
@@ -155,7 +165,7 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
     final saldos = [
       for (final bolsillo in _bolsillos) saldoBolsillo(bolsillo, _gastos),
     ];
-    final total = saldos.fold(0.0, (sum, value) => sum + value);
+    final total = Montos.suma(saldos);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Bolsillos')),
