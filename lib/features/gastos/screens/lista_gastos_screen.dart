@@ -4,6 +4,7 @@ import '../../../core/monify_brand.dart';
 import '../../../core/widgets/monify_mark.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/fecha_civil.dart';
 import '../../../core/utils/formatos.dart';
 import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
@@ -49,6 +50,7 @@ class ListaGastosScreen extends StatefulWidget {
 class _ListaGastosScreenState extends State<ListaGastosScreen> {
   List<Gasto> _gastos = [];
   List<Gasto> _gastosFiltrados = [];
+  List<Gasto> _movimientosOrdenados = [];
   List<Bolsillo> _bolsillos = [];
   List<Categoria> _categorias = [];
   double _presupuesto = 0;
@@ -61,6 +63,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   final _busquedaController = TextEditingController();
   final _movimientosController = ScrollController();
   bool _mostrarBusqueda = false;
+  final _eliminando = <String>{};
 
   @override
   void initState() {
@@ -83,8 +86,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   }
 
   List<Gasto> _movimientosVisibles() =>
-      _filter.aplicar(_gastos, _filtro).toList()
-        ..sort((a, b) => b.fecha.compareTo(a.fecha));
+      _filter.aplicar(_movimientosOrdenados, _filtro);
 
   void _aplicarFiltros() {
     setState(() {
@@ -117,6 +119,8 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
       if (mounted) {
         setState(() {
           _gastos = resultados[0] as List<Gasto>;
+          _movimientosOrdenados = [..._gastos]
+            ..sort((a, b) => b.fecha.compareTo(a.fecha));
           _presupuesto = resultados[1] as double;
           _bolsillos = resultados[2] as List<Bolsillo>;
           _categorias = resultados[3] as List<Categoria>;
@@ -140,8 +144,24 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   }
 
   Future<void> _eliminarGasto(String id) async {
-    await widget.repository.eliminarGasto(id);
-    await _cargarGastos();
+    if (!_eliminando.add(id)) return;
+    try {
+      await widget.repository.eliminarGasto(id);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Movimiento eliminado')));
+        await _cargarGastos(mantenerVista: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo eliminar el movimiento.')),
+        );
+      }
+    } finally {
+      _eliminando.remove(id);
+    }
   }
 
   double _total(TipoTransaccion tipo) =>
@@ -170,12 +190,15 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     if (mounted) await _cargarGastos(mantenerVista: true);
   }
 
-  Future<void> _abrirRegistro(TipoTransaccion tipo) async {
+  Future<void> _abrirRegistro(TipoTransaccion tipo, {Gasto? movimiento}) async {
     final messenger = ScaffoldMessenger.of(context);
     final guardado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => RegistroScreen(
-          onGuardar: widget.repository.agregarGasto,
+          onGuardar: movimiento == null
+              ? widget.repository.agregarGasto
+              : widget.repository.actualizarGasto,
+          movimiento: movimiento,
           bolsillos: _bolsillos,
           categorias: _categorias,
           tipoInicial: tipo,
@@ -184,7 +207,11 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     );
     if (!mounted || guardado != true) return;
     messenger.showSnackBar(
-      const SnackBar(content: Text('Movimiento guardado')),
+      SnackBar(
+        content: Text(
+          movimiento == null ? 'Movimiento guardado' : 'Movimiento actualizado',
+        ),
+      ),
     );
     await _cargarGastos(mantenerVista: true);
   }
@@ -478,7 +505,11 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
             _mostrarBusqueda
                 ? 'Buscar en movimientos'
                 : 'Movimientos recientes',
-            detail: _filtro.estaActivo ? 'Resultados filtrados' : null,
+            detail: _filtro.estaActivo
+                ? (_gastosFiltrados.length == 1
+                      ? '1 resultado'
+                      : '${_gastosFiltrados.length} resultados')
+                : null,
             action: _filtro.estaActivo
                 ? TextButton(
                     onPressed: _limpiarFiltros,
@@ -539,6 +570,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                 child: GastoCard(
                   gasto: gasto,
                   categorias: _categorias,
+                  onEditar: () => _abrirRegistro(gasto.tipo, movimiento: gasto),
                   onEliminar: () => _eliminarGasto(gasto.id),
                 ),
               );
@@ -710,44 +742,60 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
             },
             selectedColor: colorScheme.primaryContainer,
           ),
-          ChoiceChip(
-            label: Text(
-              _filtro.categoriaId != null
-                  ? _nombreCategoria(_filtro.categoriaId!)
-                  : 'Categoría',
+          if (_filtro.categoriaId case final id?)
+            InputChip(
+              label: Text(_nombreCategoria(id)),
+              selected: true,
+              onPressed: _mostrarSelectorCategoria,
+              onDeleted: () {
+                _filtro = _filtro.copyWith(limpiarCategoria: true);
+                _aplicarFiltros();
+              },
+              deleteButtonTooltipMessage: 'Quitar filtro de categoría',
+            )
+          else
+            ActionChip(
+              label: const Text('Categoría'),
+              onPressed: _mostrarSelectorCategoria,
             ),
-            selected: _filtro.categoriaId != null,
-            onSelected: (_) => _mostrarSelectorCategoria(),
-            avatar: _filtro.categoriaId != null
-                ? GestureDetector(
-                    onTap: () {
-                      _filtro = _filtro.copyWith(limpiarCategoria: true);
-                      _aplicarFiltros();
-                    },
-                    child: const Icon(Icons.close, size: 16),
-                  )
-                : null,
-          ),
-          ActionChip(
-            label: Text(
-              _filtro.fechaDesde != null || _filtro.fechaHasta != null
-                  ? _formatoRangoFechas()
-                  : 'Fechas',
+          if (_filtro.fechaDesde != null || _filtro.fechaHasta != null)
+            InputChip(
+              label: Text(_formatoRangoFechas()),
+              selected: true,
+              onPressed: _mostrarSelectorFechas,
+              onDeleted: () {
+                _filtro = _filtro.copyWith(
+                  limpiarFechaDesde: true,
+                  limpiarFechaHasta: true,
+                );
+                _aplicarFiltros();
+              },
+              deleteButtonTooltipMessage: 'Quitar filtro de fechas',
+            )
+          else
+            ActionChip(
+              label: const Text('Fechas'),
+              onPressed: _mostrarSelectorFechas,
             ),
-            avatar: _filtro.fechaDesde != null || _filtro.fechaHasta != null
-                ? GestureDetector(
-                    onTap: () {
-                      _filtro = _filtro.copyWith(
-                        limpiarFechaDesde: true,
-                        limpiarFechaHasta: true,
-                      );
-                      _aplicarFiltros();
-                    },
-                    child: const Icon(Icons.close, size: 16),
-                  )
-                : const Icon(Icons.date_range, size: 16),
-            onPressed: _mostrarSelectorFechas,
-          ),
+          if (_filtro.bolsilloId case final id?)
+            InputChip(
+              label: Text(
+                _bolsillos.where((b) => b.id == id).firstOrNull?.nombre ??
+                    'Bolsillo',
+              ),
+              selected: true,
+              onPressed: _mostrarSelectorBolsillo,
+              onDeleted: () {
+                _filtro = _filtro.copyWith(limpiarBolsillo: true);
+                _aplicarFiltros();
+              },
+              deleteButtonTooltipMessage: 'Quitar filtro de bolsillo',
+            )
+          else if (_bolsillos.isNotEmpty)
+            ActionChip(
+              label: const Text('Bolsillo'),
+              onPressed: _mostrarSelectorBolsillo,
+            ),
         ],
       ),
     );
@@ -785,16 +833,46 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     );
   }
 
+  Future<void> _mostrarSelectorBolsillo() async {
+    final elegido = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('Seleccionar bolsillo')),
+          for (final bolsillo in _bolsillos)
+            ListTile(
+              title: Text(bolsillo.nombre),
+              selected: _filtro.bolsilloId == bolsillo.id,
+              onTap: () => Navigator.pop(ctx, bolsillo.id),
+            ),
+        ],
+      ),
+    );
+    if (elegido != null && mounted) {
+      _filtro = _filtro.copyWith(bolsilloId: elegido);
+      _aplicarFiltros();
+    }
+  }
+
   Future<void> _mostrarSelectorFechas() async {
+    final hoy = FechaCivil.dia(DateTime.now());
+    final primeraFecha = _gastos.fold(
+      DateTime(1900),
+      (anterior, g) => FechaCivil.dia(g.fecha).isBefore(anterior)
+          ? FechaCivil.dia(g.fecha)
+          : anterior,
+    );
     final rango = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
+      firstDate: primeraFecha,
+      lastDate: hoy,
       initialDateRange: _filtro.fechaDesde != null && _filtro.fechaHasta != null
           ? DateTimeRange(start: _filtro.fechaDesde!, end: _filtro.fechaHasta!)
           : null,
     );
-    if (rango != null) {
+    if (rango != null && mounted) {
       _filtro = _filtro.copyWith(
         fechaDesde: rango.start,
         fechaHasta: rango.end,
@@ -804,7 +882,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   }
 
   String _formatoRangoFechas() {
-    String fmt(DateTime d) => '${d.day}/${d.month}';
+    String fmt(DateTime d) => '${d.day}/${d.month}/${d.year}';
     if (_filtro.fechaDesde != null && _filtro.fechaHasta != null) {
       return '${fmt(_filtro.fechaDesde!)} - ${fmt(_filtro.fechaHasta!)}';
     }

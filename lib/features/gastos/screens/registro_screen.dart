@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/fecha_civil.dart';
+import '../../../core/utils/formatos.dart';
 import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../models/bolsillo.dart';
@@ -14,12 +16,14 @@ class RegistroScreen extends StatefulWidget {
     this.bolsillos = const [],
     this.categorias = const [],
     this.tipoInicial = TipoTransaccion.gasto,
+    this.movimiento,
   });
 
   final Future<void> Function(Gasto) onGuardar;
   final List<Bolsillo> bolsillos;
   final List<Categoria> categorias;
   final TipoTransaccion tipoInicial;
+  final Gasto? movimiento;
 
   @override
   State<RegistroScreen> createState() => _RegistroScreenState();
@@ -30,7 +34,8 @@ class _RegistroScreenState extends State<RegistroScreen> {
   final _tituloController = TextEditingController();
   final _montoController = TextEditingController();
 
-  late String _categoriaId;
+  String? _categoriaId;
+  DateTime? _fechaElegida;
   late TipoTransaccion _tipo;
   String? _bolsilloId;
   bool _guardando = false;
@@ -40,15 +45,45 @@ class _RegistroScreenState extends State<RegistroScreen> {
   @override
   void initState() {
     super.initState();
-    _tipo = widget.tipoInicial;
-    _categoriaId = widget.categorias.isNotEmpty
-        ? widget.categorias
-              .firstWhere(
-                (c) => c.id == 'otros',
-                orElse: () => widget.categorias.first,
-              )
-              .id
-        : 'otros';
+    final inicial = widget.movimiento;
+    _tipo = inicial?.tipo ?? widget.tipoInicial;
+    if (inicial != null) {
+      _tituloController.text = inicial.titulo;
+      _montoController.text = Montos.paraEditar(inicial.monto);
+    }
+    _categoriaId = _categoriasFiltradas.any((c) => c.id == inicial?.categoriaId)
+        ? inicial?.categoriaId
+        : inicial == null
+        ? _categoriaPorDefecto()
+        : null;
+    if (widget.bolsillos.any((b) => b.id == inicial?.bolsilloId)) {
+      _bolsilloId = inicial?.bolsilloId;
+    }
+  }
+
+  String? _categoriaPorDefecto() {
+    final opciones = _categoriasFiltradas;
+    if (opciones.any((c) => c.id == 'otros')) return 'otros';
+    return opciones.firstOrNull?.id;
+  }
+
+  bool get _edicion => widget.movimiento != null;
+
+  Future<void> _elegirFecha() async {
+    FocusScope.of(context).unfocus();
+    final hoy = FechaCivil.dia(DateTime.now());
+    final vigente = FechaCivil.dia(
+      _fechaElegida ?? widget.movimiento?.fecha ?? hoy,
+    );
+    final limite = DateTime(1900);
+    final fecha = await showDatePicker(
+      context: context,
+      helpText: 'Fecha del movimiento',
+      initialDate: vigente.isAfter(hoy) ? hoy : vigente,
+      firstDate: vigente.isBefore(limite) ? vigente : limite,
+      lastDate: hoy,
+    );
+    if (fecha != null && mounted) setState(() => _fechaElegida = fecha);
   }
 
   @override
@@ -60,6 +95,10 @@ class _RegistroScreenState extends State<RegistroScreen> {
 
   List<Categoria> get _categoriasFiltradas {
     return widget.categorias.where((c) {
+      if (widget.movimiento case final original?
+          when original.tipo == _tipo && original.categoriaId == c.id) {
+        return true;
+      }
       if (_tipo == TipoTransaccion.gasto) {
         return c.tipo == TipoCategoria.gasto || c.tipo == TipoCategoria.ambos;
       } else {
@@ -76,6 +115,26 @@ class _RegistroScreenState extends State<RegistroScreen> {
       }
       return;
     }
+    final ahora = DateTime.now();
+    final original = widget.movimiento;
+    final elegida = _fechaElegida;
+    final hora = original?.fecha.toLocal() ?? ahora;
+    final fecha = elegida == null
+        ? original?.fecha ?? ahora
+        : FechaCivil.dia(hora) == FechaCivil.dia(elegida)
+        ? original?.fecha ?? ahora
+        : DateTime(
+            elegida.year,
+            elegida.month,
+            elegida.day,
+            original == null ? 12 : hora.hour,
+            original == null ? 0 : hora.minute,
+            original == null ? 0 : hora.second,
+          );
+    if (FechaCivil.dia(fecha).isAfter(FechaCivil.dia(ahora))) {
+      setState(() => _errorGuardar = 'Selecciona hoy o una fecha anterior.');
+      return;
+    }
     FocusScope.of(context).unfocus();
 
     setState(() {
@@ -84,12 +143,16 @@ class _RegistroScreenState extends State<RegistroScreen> {
     });
 
     final transaccion = Gasto(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: original?.id ?? ahora.microsecondsSinceEpoch.toString(),
       titulo: _tituloController.text.trim(),
-      monto: Montos.interpretar(_montoController.text)!,
-      categoriaId: _categoriaId,
+      monto:
+          original != null &&
+              _montoController.text == Montos.paraEditar(original.monto)
+          ? original.monto
+          : Montos.interpretar(_montoController.text)!,
+      categoriaId: _categoriaId ?? 'otros',
       tipo: _tipo,
-      fecha: DateTime.now(),
+      fecha: fecha,
       bolsilloId: _bolsilloId,
     );
 
@@ -111,14 +174,13 @@ class _RegistroScreenState extends State<RegistroScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final filtradas = _categoriasFiltradas;
-    if (!filtradas.any((c) => c.id == _categoriaId) && filtradas.isNotEmpty) {
-      _categoriaId = filtradas.first.id;
-    }
     final esIngreso = _tipo == TipoTransaccion.ingreso;
     final tipoColor = esIngreso ? cs.positivo : cs.negativo;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nueva transacción')),
+      appBar: AppBar(
+        title: Text(_edicion ? 'Editar movimiento' : 'Nueva transacción'),
+      ),
       body: SafeArea(
         top: false,
         child: Align(
@@ -161,7 +223,15 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                 ),
                                 selected: _tipo == tipo,
                                 onSelected: !_guardando
-                                    ? (_) => setState(() => _tipo = tipo)
+                                    ? (_) => setState(() {
+                                        if (_tipo == tipo) return;
+                                        _tipo = tipo;
+                                        if (!_categoriasFiltradas.any(
+                                          (c) => c.id == _categoriaId,
+                                        )) {
+                                          _categoriaId = _categoriaPorDefecto();
+                                        }
+                                      })
                                     : null,
                               ),
                           ],
@@ -258,6 +328,10 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                 ),
                               ),
                           ],
+                          validator: (value) =>
+                              filtradas.isNotEmpty && value == null
+                              ? 'Selecciona una categoría.'
+                              : null,
                           onChanged: _guardando
                               ? null
                               : (value) {
@@ -265,6 +339,21 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                     setState(() => _categoriaId = value);
                                   }
                                 },
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.calendar_today_outlined),
+                          title: const Text('Fecha del movimiento'),
+                          subtitle: Text(
+                            Formatos.fecha(
+                              _fechaElegida ??
+                                  widget.movimiento?.fecha ??
+                                  DateTime.now(),
+                            ),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _guardando ? null : _elegirFecha,
                         ),
                         if (widget.bolsillos.isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.md),
@@ -332,6 +421,8 @@ class _RegistroScreenState extends State<RegistroScreen> {
                           label: Text(
                             _guardando
                                 ? 'Guardando…'
+                                : _edicion
+                                ? 'Guardar cambios'
                                 : esIngreso
                                 ? 'Guardar ingreso'
                                 : 'Guardar gasto',

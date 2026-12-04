@@ -12,18 +12,22 @@ class GastoCard extends StatelessWidget {
     required this.gasto,
     required this.categorias,
     this.onEliminar,
+    this.onEditar,
   });
 
   final Gasto gasto;
   final List<Categoria> categorias;
   final VoidCallback? onEliminar;
+  final VoidCallback? onEditar;
 
   Future<void> _confirmarEliminar(BuildContext context) async {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Eliminar movimiento'),
-        content: Text('Se eliminará «${gasto.titulo}».'),
+        content: Text(
+          'Se eliminará «${gasto.titulo}» por ${Formatos.moneda(gasto.monto)}.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -114,11 +118,28 @@ class GastoCard extends StatelessWidget {
               },
             ),
           ),
-          if (onEliminar != null)
-            IconButton(
-              tooltip: 'Eliminar movimiento',
-              icon: const Icon(Icons.more_vert_rounded),
-              onPressed: () => _confirmarEliminar(context),
+          if (onEditar != null || onEliminar != null)
+            PopupMenuButton<bool>(
+              tooltip: 'Acciones de ${gasto.titulo}',
+              onSelected: (editar) {
+                if (editar) {
+                  onEditar?.call();
+                } else {
+                  _confirmarEliminar(context);
+                }
+              },
+              itemBuilder: (_) => [
+                if (onEditar != null)
+                  const PopupMenuItem(
+                    value: true,
+                    child: Text('Editar movimiento'),
+                  ),
+                if (onEliminar != null)
+                  const PopupMenuItem(
+                    value: false,
+                    child: Text('Eliminar movimiento'),
+                  ),
+              ],
             ),
         ],
       ),

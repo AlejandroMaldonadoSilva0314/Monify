@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import '../../../core/utils/fecha_civil.dart';
+import '../../../core/utils/montos.dart';
+
 import '../models/bolsillo.dart';
 import '../models/categoria.dart';
 import '../models/fiado.dart';
@@ -56,7 +59,53 @@ class GastoRepositoryLocal implements GastoRepository {
 
   @override
   Future<void> agregarGasto(Gasto gasto) =>
-      _agregar(AlmacenLocal.gastos, {'id': gasto.id, ...gasto.toMap()});
+      _guardarMovimiento(gasto, editar: false);
+
+  @override
+  Future<void> actualizarGasto(Gasto gasto) =>
+      _guardarMovimiento(gasto, editar: true);
+
+  Future<void> _guardarMovimiento(
+    Gasto gasto, {
+    required bool editar,
+  }) => AlmacenLocal.usar((prefs) async {
+    if (!Montos.valido(gasto.monto) ||
+        Montos.centavos(gasto.monto) <= 0 ||
+        gasto.titulo.trim().isEmpty ||
+        FechaCivil.dia(gasto.fecha).isAfter(FechaCivil.dia(DateTime.now()))) {
+      throw ArgumentError(
+        'El monto, la descripción o la fecha no son válidos.',
+      );
+    }
+    final categorias = AlmacenLocal.leerFilas(prefs, AlmacenLocal.categorias);
+    final categoriaExiste =
+        Categoria.predeterminadas.any((c) => c.id == gasto.categoriaId) ||
+        categorias.any((c) => c['id'] == gasto.categoriaId);
+    final bolsillo = gasto.bolsilloId;
+    if (!categoriaExiste ||
+        (bolsillo != null &&
+            !AlmacenLocal.leerFilas(
+              prefs,
+              AlmacenLocal.bolsillos,
+            ).any((b) => b['id'] == bolsillo))) {
+      throw StateError('La categoría o el bolsillo seleccionado ya no existe.');
+    }
+    final filas = AlmacenLocal.leerFilas(prefs, AlmacenLocal.gastos);
+    final indices = [
+      for (var i = 0; i < filas.length; i++)
+        if (filas[i]['id'] == gasto.id) i,
+    ];
+    if (indices.length != (editar ? 1 : 0)) {
+      throw StateError('No se puede guardar este identificador de movimiento.');
+    }
+    final registro = {'id': gasto.id, ...gasto.toMap()};
+    if (editar) {
+      filas[indices.single] = registro;
+    } else {
+      filas.add(registro);
+    }
+    await AlmacenLocal.escribir(prefs, AlmacenLocal.gastos, jsonEncode(filas));
+  });
 
   @override
   Future<void> eliminarGasto(String id) => _eliminar(AlmacenLocal.gastos, id);
