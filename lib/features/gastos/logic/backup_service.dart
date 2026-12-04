@@ -12,6 +12,7 @@ import '../data/gasto_repository.dart';
 import '../data/gasto_repository_local.dart';
 import '../models/categoria.dart';
 import '../models/respaldo.dart';
+import 'preferencias_analisis.dart';
 import 'settings_service.dart';
 
 class BackupService {
@@ -30,7 +31,13 @@ class BackupService {
       for (final seccion in Respaldo.secciones.entries)
         seccion.value: AlmacenLocal.leerFilas(prefs, seccion.key),
       'presupuestoSemanal': AlmacenLocal.leerPresupuesto(prefs),
-      'preferencias': Respaldo.preferenciasDe(SettingsService.leer(prefs)),
+      'preferencias': {
+        ...Respaldo.preferenciasDe(SettingsService.leer(prefs)),
+        if (prefs.containsKey(AlmacenLocal.umbralHormiga))
+          'umbralGastosHormiga': PreferenciasAnalisis.leerUmbral(prefs),
+        if (prefs.containsKey(AlmacenLocal.avisos))
+          'avisosFinancieros': PreferenciasAnalisis.leerAvisos(prefs).toMap(),
+      },
     };
     // Comprueba que podamos restaurar este archivo por sí solo.
     final respaldo = Respaldo.leer(datos);

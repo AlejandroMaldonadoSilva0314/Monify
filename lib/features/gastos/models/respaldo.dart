@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/theme/monify_palette.dart';
 import '../../../core/utils/montos.dart';
 import '../data/almacen_local.dart';
 import '../models/app_settings.dart';
+import 'avisos_config.dart';
 import '../models/bolsillo.dart';
 import '../models/categoria.dart';
 import '../models/fiado.dart';
@@ -186,6 +189,16 @@ class Respaldo {
         59,
         'Minuto de recordatorio',
       ),
+      if (prefs.containsKey('umbralGastosHormiga'))
+        AlmacenLocal.umbralHormiga: _monto(
+          prefs['umbralGastosHormiga'],
+          'Umbral de gastos hormiga',
+          positivo: true,
+        ),
+      if (prefs.containsKey('avisosFinancieros'))
+        AlmacenLocal.avisos: jsonEncode(
+          AvisosConfig.fromMap(prefs['avisosFinancieros']).toMap(),
+        ),
     };
   }
 

@@ -24,11 +24,15 @@ abstract final class AlmacenLocal {
   static const notifProgramada = 'notif_activado';
   static const notifHoraProgramada = 'notif_hora';
   static const notifMinutoProgramada = 'notif_minuto';
+  static const avisos = 'settings_avisos_financieros';
+  static const umbralHormiga = 'settings_umbral_hormiga';
   static const onboarding = 'settings_onboarding_completado';
 
   static const diarioRestauracion = 'monify_restore_pending_v1';
   static const colecciones = [gastos, bolsillos, fiados, metas, categorias];
   static const _restaurables = {
+    umbralHormiga,
+    avisos,
     ...colecciones,
     presupuesto,
     moneda,

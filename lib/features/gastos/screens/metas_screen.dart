@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -5,6 +7,7 @@ import '../../../core/utils/formatos.dart';
 import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
+import '../logic/notificacion_service.dart';
 import '../models/meta_ahorro.dart';
 
 class MetasScreen extends StatefulWidget {
@@ -34,6 +37,7 @@ class _MetasScreenState extends State<MetasScreen> {
         _metas = metas;
         _cargando = false;
       });
+      unawaited(NotificacionService().evaluarFinanzas(widget.repository));
     }
   }
 

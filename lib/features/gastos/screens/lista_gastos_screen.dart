@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/monify_brand.dart';
@@ -10,6 +12,7 @@ import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
+import '../logic/notificacion_service.dart';
 import '../logic/plata_para_hoy.dart';
 import '../logic/presupuesto_semanal.dart';
 import '../logic/saldo_bolsillo.dart';
@@ -64,15 +67,22 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   final _movimientosController = ScrollController();
   bool _mostrarBusqueda = false;
   final _eliminando = <String>{};
+  late final AppLifecycleListener _ciclo;
 
   @override
   void initState() {
     super.initState();
+    _ciclo = AppLifecycleListener(
+      onResume: () {
+        unawaited(NotificacionService().alReanudar(widget.repository));
+      },
+    );
     _cargarGastos();
   }
 
   @override
   void dispose() {
+    _ciclo.dispose();
     _busquedaController.dispose();
     _movimientosController.dispose();
     super.dispose();
@@ -132,6 +142,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
           _gastosFiltrados = _movimientosVisibles();
           _cargando = false;
         });
+        unawaited(NotificacionService().evaluarFinanzas(widget.repository));
       }
     } catch (e) {
       if (mounted) {
@@ -171,6 +182,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     try {
       await widget.repository.guardarPresupuestoSemanal(monto);
       if (mounted) setState(() => _presupuesto = monto);
+      unawaited(NotificacionService().evaluarFinanzas(widget.repository));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

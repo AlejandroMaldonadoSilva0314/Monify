@@ -9,6 +9,7 @@ import '../logic/settings_service.dart';
 import '../models/app_settings.dart';
 import '../models/gasto.dart';
 import '../models/categoria.dart';
+import 'gastos_hormiga_screen.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key, required this.repository});
@@ -22,6 +23,8 @@ class InsightsScreen extends StatefulWidget {
 class _InsightsScreenState extends State<InsightsScreen> {
   InsightResult? _insight;
   List<Categoria> _categorias = [];
+  List<Gasto> _movimientos = [];
+  DiaSemana _inicio = DiaSemana.lunes;
   bool _cargando = true;
 
   @override
@@ -46,6 +49,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (mounted) {
       setState(() {
         _insight = resultado;
+        _movimientos = gastos;
+        _inicio = (results[2] as AppSettings).diaInicioSemana;
         _cargando = false;
       });
     }
@@ -71,6 +76,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(AppSpacing.base),
                   children: [
+                    FinancePanel(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: const Icon(Icons.receipt_long_outlined),
+                        title: const Text('Gastos hormiga'),
+                        subtitle: const Text(
+                          'Revisa tus gastos pequeños acumulados',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GastosHormigaScreen(
+                              movimientos: _movimientos,
+                              categorias: _categorias,
+                              inicio: _inicio,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.base),
                     if (insight.gastoSemanaActual == 0 &&
                         insight.gastoSemanaAnterior == 0)
                       const FinanceEmptyState(

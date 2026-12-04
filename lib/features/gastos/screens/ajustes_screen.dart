@@ -16,6 +16,7 @@ import '../models/notificacion_config.dart';
 import '../widgets/appearance_scope.dart';
 import '../widgets/editar_presupuesto.dart';
 import 'acerca_de_screen.dart';
+import 'avisos_screen.dart';
 import 'personalizacion_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
@@ -40,6 +41,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
   AppSettings _settings = const AppSettings();
   bool _cargando = true;
   bool _importando = false;
+  bool _ajustandoRecordatorio = false;
   int _espacioBytes = 0;
 
   @override
@@ -129,6 +131,23 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   _buildGrupo('Notificaciones', [
                     _tileNotifActivas(),
                     _tileHoraRecordatorio(cs),
+                    ListTile(
+                      leading: _iconContainer(
+                        Icons.notifications_active_outlined,
+                        cs,
+                      ),
+                      title: const Text('Avisos inteligentes'),
+                      subtitle: const Text(
+                        'Presupuesto, metas y resumen semanal',
+                      ),
+                      trailing: _chevron(cs),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AvisosScreen(repository: widget.repository),
+                        ),
+                      ),
+                    ),
                   ]),
                   _buildGrupo('Datos y respaldos', [
                     _tileExportar(cs),
@@ -397,11 +416,39 @@ class _AjustesScreenState extends State<AjustesScreen> {
       title: const Text('Recordatorios'),
       subtitle: const Text('Recibe un aviso para registrar gastos'),
       value: _settings.notificacionesActivas,
-      onChanged: (v) async {
-        await _actualizar(_settings.copyWith(notificacionesActivas: v));
-        await _sincNotificaciones();
-      },
+      onChanged: _ajustandoRecordatorio ? null : _cambiarRecordatorio,
     );
+  }
+
+  Future<void> _cambiarRecordatorio(bool activo) async {
+    setState(() => _ajustandoRecordatorio = true);
+    try {
+      if (activo && !await _notifService.solicitarPermiso()) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Permite las notificaciones de Monify en los ajustes de Android.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      await _actualizar(_settings.copyWith(notificacionesActivas: activo));
+      await _sincNotificaciones();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo sincronizar el recordatorio.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _ajustandoRecordatorio = false);
+    }
   }
 
   Widget _tileHoraRecordatorio(ColorScheme cs) {
@@ -485,7 +532,10 @@ class _AjustesScreenState extends State<AjustesScreen> {
       var mensaje = nuevos == 0
           ? 'Respaldo comprobado. No hay registros nuevos.'
           : 'Respaldo importado. Registros nuevos: $nuevos.';
-      if (anteriores.notificacionesActivas != _settings.notificacionesActivas ||
+      final preferencias = datos['preferencias'];
+      if ((preferencias is Map &&
+              preferencias.containsKey('avisosFinancieros')) ||
+          anteriores.notificacionesActivas != _settings.notificacionesActivas ||
           anteriores.horaRecordatorio != _settings.horaRecordatorio ||
           anteriores.minutoRecordatorio != _settings.minutoRecordatorio) {
         try {
