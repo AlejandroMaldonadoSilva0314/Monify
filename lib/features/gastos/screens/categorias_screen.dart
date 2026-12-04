@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_design_system.dart';
+import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../models/categoria.dart';
 import '../models/gasto.dart';
@@ -39,14 +41,15 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
     }
   }
 
-  bool _categoriaEnUso(String id) =>
-      _gastos.any((g) => g.categoriaId == id);
+  bool _categoriaEnUso(String id) => _gastos.any((g) => g.categoriaId == id);
 
   Future<void> _eliminar(Categoria cat) async {
     if (_categoriaEnUso(cat.id)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se puede eliminar: tiene transacciones asociadas.')),
+        const SnackBar(
+          content: Text('No se puede eliminar: tiene transacciones asociadas.'),
+        ),
       );
       return;
     }
@@ -78,67 +81,108 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
+    final personalizadas = _categorias.where(
+      (category) => !category.esPredeterminada,
+    );
+    final predeterminadas = _categorias.where(
+      (category) => category.esPredeterminada,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Categorías')),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 80),
-              itemCount: _categorias.length,
-              itemBuilder: (context, index) {
-                final cat = _categorias[index];
-                final enUso = _categoriaEnUso(cat.id);
-                return ListTile(
-                  leading: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(cat.icono, color: colorScheme.primary, size: 20),
-                  ),
-                  title: Text(cat.nombre),
-                  subtitle: Text(_tipoLabel(cat.tipo) +
-                      (cat.esPredeterminada ? ' · Predeterminada' : '')),
-                  trailing: cat.esPredeterminada
-                      ? null
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 20),
-                              onPressed: () => _abrirFormulario(editar: cat),
-                              tooltip: 'Editar',
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.delete_outline,
-                                  size: 20,
-                                  color: enUso ? colorScheme.outlineVariant : colorScheme.error),
-                              onPressed: enUso ? null : () => _eliminar(cat),
-                              tooltip: enUso
-                                  ? 'Tiene transacciones asociadas'
-                                  : 'Eliminar',
-                            ),
-                          ],
-                        ),
-                );
-              },
+          : SafeArea(
+              top: false,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.base,
+                  AppSpacing.sm,
+                  AppSpacing.base,
+                  96,
+                ),
+                children: [
+                  if (personalizadas.isEmpty)
+                    const FinanceEmptyState(
+                      icon: Icons.label_outline,
+                      title: 'Sin categorías personalizadas',
+                      description:
+                          'Crea una categoría para organizar tus movimientos a tu manera.',
+                    )
+                  else
+                    _group('Personalizadas', personalizadas),
+                  const SizedBox(height: AppSpacing.lg),
+                  _group('Predeterminadas', predeterminadas),
+                ],
+              ),
             ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _abrirFormulario(),
-        child: const Icon(Icons.add_rounded),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nueva categoría'),
       ),
     );
   }
 
+  Widget _group(String title, Iterable<Categoria> categories) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.sm,
+      children: [
+        FinanceHeading(title),
+        FinancePanel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final cat in categories)
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: colors.primaryContainer,
+                    foregroundColor: colors.onPrimaryContainer,
+                    child: Icon(cat.icono, size: 20),
+                  ),
+                  title: Text(cat.nombre),
+                  subtitle: Text(_tipoLabel(cat.tipo)),
+                  trailing: cat.esPredeterminada
+                      ? null
+                      : PopupMenuButton<String>(
+                          tooltip: 'Acciones de ${cat.nombre}',
+                          onSelected: (action) {
+                            if (action == 'edit') {
+                              _abrirFormulario(editar: cat);
+                            } else {
+                              _eliminar(cat);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Editar'),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              enabled: !_categoriaEnUso(cat.id),
+                              child: Text(
+                                _categoriaEnUso(cat.id)
+                                    ? 'Tiene transacciones asociadas'
+                                    : 'Eliminar',
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   String _tipoLabel(TipoCategoria tipo) => switch (tipo) {
-        TipoCategoria.ingreso => 'Ingreso',
-        TipoCategoria.gasto => 'Gasto',
-        TipoCategoria.ambos => 'Ambos',
-      };
+    TipoCategoria.ingreso => 'Ingreso',
+    TipoCategoria.gasto => 'Gasto',
+    TipoCategoria.ambos => 'Ambos',
+  };
 }
 
 class _CategoriaFormScreen extends StatefulWidget {
@@ -160,7 +204,9 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
   @override
   void initState() {
     super.initState();
-    _nombreController = TextEditingController(text: widget.editar?.nombre ?? '');
+    _nombreController = TextEditingController(
+      text: widget.editar?.nombre ?? '',
+    );
     _tipo = widget.editar?.tipo ?? TipoCategoria.gasto;
     _iconoCodePoint =
         widget.editar?.iconoCodePoint ??
@@ -176,8 +222,8 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
   void _guardar() {
     if (!_formKey.currentState!.validate()) return;
 
-    final id = widget.editar?.id ??
-        'custom_${DateTime.now().millisecondsSinceEpoch}';
+    final id =
+        widget.editar?.id ?? 'custom_${DateTime.now().millisecondsSinceEpoch}';
 
     final categoria = Categoria(
       id: id,
@@ -213,7 +259,9 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
               ),
               textCapitalization: TextCapitalization.sentences,
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'El nombre es obligatorio';
+                if (v == null || v.trim().isEmpty) {
+                  return 'El nombre es obligatorio';
+                }
                 if (widget.nombresExistentes.contains(v.trim().toLowerCase())) {
                   return 'Ya existe una categoría con ese nombre';
                 }
@@ -226,7 +274,10 @@ class _CategoriaFormScreenState extends State<_CategoriaFormScreen> {
             SegmentedButton<TipoCategoria>(
               segments: const [
                 ButtonSegment(value: TipoCategoria.gasto, label: Text('Gasto')),
-                ButtonSegment(value: TipoCategoria.ingreso, label: Text('Ingreso')),
+                ButtonSegment(
+                  value: TipoCategoria.ingreso,
+                  label: Text('Ingreso'),
+                ),
                 ButtonSegment(value: TipoCategoria.ambos, label: Text('Ambos')),
               ],
               selected: {_tipo},

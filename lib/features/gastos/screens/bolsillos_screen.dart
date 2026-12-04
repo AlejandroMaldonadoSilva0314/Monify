@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
+import '../logic/saldo_bolsillo.dart';
 import '../models/bolsillo.dart';
 import '../models/gasto.dart';
 
@@ -43,15 +44,6 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
     }
   }
 
-  double _saldoBolsillo(String bolsilloId) {
-    final bolsillo = _bolsillos.firstWhere((b) => b.id == bolsilloId);
-    double saldo = bolsillo.saldoInicial;
-    for (final g in _gastos.where((g) => g.bolsilloId == bolsilloId)) {
-      saldo += g.tipo == TipoTransaccion.ingreso ? g.monto : -g.monto;
-    }
-    return saldo;
-  }
-
   Future<void> _mostrarDialogo({Bolsillo? existente}) async {
     final nombreCtrl = TextEditingController(text: existente?.nombre ?? '');
     final saldoCtrl = TextEditingController(
@@ -81,7 +73,9 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
             TextField(
               controller: saldoCtrl,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
               decoration: const InputDecoration(
                 labelText: 'Saldo inicial',
                 prefixText: '\$ ',
@@ -91,7 +85,10 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () {
               if (nombreCtrl.text.trim().isEmpty) return;
@@ -128,12 +125,19 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar bolsillo'),
-        content: Text('¿Eliminar "${bolsillo.nombre}"? Las transacciones asociadas no se borran.'),
+        content: Text(
+          '¿Eliminar "${bolsillo.nombre}"? Las transacciones asociadas no se borran.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Eliminar'),
           ),
         ],
@@ -146,52 +150,73 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final saldos = [
+      for (final bolsillo in _bolsillos) saldoBolsillo(bolsillo, _gastos),
+    ];
+    final total = saldos.fold(0.0, (sum, value) => sum + value);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Bolsillos')),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
-          : _bolsillos.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.wallet_rounded, size: 48,
-                            color: colorScheme.primary.withValues(alpha: 0.5)),
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                104,
+              ),
+              itemCount: _bolsillos.isEmpty ? 1 : _bolsillos.length + 1,
+              itemBuilder: (context, index) {
+                if (_bolsillos.isEmpty) {
+                  return FinanceEmptyState(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'No tienes bolsillos aún',
+                    description:
+                        'Crea un bolsillo para separar dinero por propósito.',
+                    action: FilledButton(
+                      onPressed: () => _mostrarDialogo(),
+                      child: const Text('Crear bolsillo'),
+                    ),
+                  );
+                }
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.base),
+                    child: FinancePanel(
+                      child: FinanceMetricGroup(
+                        metrics: [
+                          FinanceMetric(
+                            label: 'Saldo en bolsillos',
+                            value: Formatos.moneda(total),
+                            color: total < 0 ? cs.negativo : null,
+                          ),
+                          FinanceMetric(
+                            label: 'Bolsillos',
+                            value: '${_bolsillos.length}',
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 20),
-                      Text('No tienes bolsillos aún',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 6),
-                      Text('Crea uno para organizar tu dinero',
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
+                    ),
+                  );
+                }
+                final bolsillo = _bolsillos[index - 1];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: _BolsilloCard(
+                    bolsillo: bolsillo,
+                    saldo: saldos[index - 1],
+                    onEditar: () => _mostrarDialogo(existente: bolsillo),
+                    onEliminar: () => _eliminar(bolsillo),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.only(top: 12, bottom: 80),
-                  itemCount: _bolsillos.length,
-                  itemBuilder: (context, index) {
-                    final b = _bolsillos[index];
-                    final saldo = _saldoBolsillo(b.id);
-                    return _BolsilloCard(
-                      bolsillo: b,
-                      saldo: saldo,
-                      onEditar: () => _mostrarDialogo(existente: b),
-                      onEliminar: () => _eliminar(b),
-                    );
-                  },
-                ),
-      floatingActionButton: FloatingActionButton(
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _mostrarDialogo(),
-        child: const Icon(Icons.add_rounded),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nuevo bolsillo'),
       ),
     );
   }
@@ -212,113 +237,57 @@ class _BolsilloCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final esPositivo = saldo >= 0;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colorScheme.cardSurface,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.onSurface.withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final estado = saldo < 0
+        ? 'Saldo negativo'
+        : saldo == 0
+        ? 'Sin saldo'
+        : 'Saldo disponible';
+    return FinancePanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      gradient: PaletteVisuals.of(context).hero,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(Icons.wallet_rounded, color: Colors.white, size: 26),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          bolsillo.nombre,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${esPositivo ? 'Saldo' : 'Déficit'}: ${Formatos.moneda(saldo.abs())}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: esPositivo ? colorScheme.positivo : colorScheme.negativo,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    onSelected: (v) {
-                      if (v == 'editar') onEditar();
-                      if (v == 'eliminar') onEliminar();
-                    },
-                    icon: Icon(Icons.more_vert_rounded, color: colorScheme.onSurfaceVariant, size: 24),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'editar', child: Text('Editar')),
-                      PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
-                    ],
-                  ),
-                ],
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                color: cs.primary,
+                size: 24,
               ),
-              const SizedBox(height: 16),
-              if (bolsillo.saldoInicial > 0) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Saldo inicial: ${Formatos.moneda(bolsillo.saldoInicial)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      esPositivo
-                          ? '${((saldo / bolsillo.saldoInicial).clamp(0, 1) * 100).toInt()}%'
-                          : '0%',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: esPositivo ? colorScheme.positivo : colorScheme.negativo,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  bolsillo.nombre,
+                  style: theme.textTheme.titleMedium,
                 ),
-                const SizedBox(height: 8),
-              ],
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: LinearProgressIndicator(
-                  value: bolsillo.saldoInicial > 0
-                      ? (saldo / bolsillo.saldoInicial).clamp(0.0, 1.0)
-                      : (esPositivo ? 1.0 : 0.0),
-                  minHeight: 6,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  color: esPositivo ? colorScheme.positivo : colorScheme.negativo,
-                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Gestionar bolsillo',
+                onSelected: (value) =>
+                    value == 'editar' ? onEditar() : onEliminar(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'editar', child: Text('Editar')),
+                  PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
+                ],
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          FinanceMetricGroup(
+            metrics: [
+              FinanceMetric(
+                label: estado,
+                value: Formatos.moneda(saldo),
+                color: saldo < 0 ? cs.negativo : null,
+              ),
+              FinanceMetric(
+                label: 'Saldo inicial',
+                value: Formatos.moneda(bolsillo.saldoInicial),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -82,10 +82,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _guardarPresupuesto() async {
-    final monto = double.tryParse(
-          _presupuestoController.text.replaceAll(',', '.'),
-        ) ??
-        0;
+    final monto =
+        double.tryParse(_presupuestoController.text.replaceAll(',', '.')) ?? 0;
     _presupuestoFinal = monto;
     _siguiente();
   }
@@ -93,15 +91,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _guardarBolsillo() async {
     final nombre = _bolsilloNombreController.text.trim();
     if (nombre.isNotEmpty) {
-      final saldo = double.tryParse(
-            _bolsilloMontoController.text.replaceAll(',', '.'),
-          ) ??
+      final saldo =
+          double.tryParse(_bolsilloMontoController.text.replaceAll(',', '.')) ??
           0;
-      await widget.repository.agregarBolsillo(Bolsillo(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        nombre: nombre,
-        saldoInicial: saldo,
-      ));
+      await widget.repository.agregarBolsillo(
+        Bolsillo(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          nombre: nombre,
+          saldoInicial: saldo,
+        ),
+      );
       _bolsilloNombre = nombre;
     }
     _siguiente();
@@ -109,18 +108,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _guardarTransaccion() async {
     final titulo = _txTituloController.text.trim();
-    final monto = double.tryParse(
-          _txMontoController.text.replaceAll(',', '.'),
-        ) ??
-        0;
+    final monto =
+        double.tryParse(_txMontoController.text.replaceAll(',', '.')) ?? 0;
     if (titulo.isNotEmpty && monto > 0) {
-      await widget.repository.agregarGasto(Gasto(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        titulo: titulo,
-        monto: monto,
-        categoriaId: _txCategoriaId,
-        fecha: DateTime.now(),
-      ));
+      await widget.repository.agregarGasto(
+        Gasto(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          titulo: titulo,
+          monto: monto,
+          categoriaId: _txCategoriaId,
+          fecha: DateTime.now(),
+        ),
+      );
       _txTitulo = titulo;
       _txMonto = monto;
       setState(() => _txRegistrada = true);
@@ -138,14 +137,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.base,
+                AppSpacing.sm,
+                0,
+              ),
               child: Row(
                 children: [
                   Expanded(child: _buildIndicador(cs)),
                   TextButton(
                     onPressed: _omitir,
-                    child: Text('Omitir',
-                        style: TextStyle(color: cs.onSurfaceVariant)),
+                    child: Text(
+                      'Omitir',
+                      style: TextStyle(color: cs.onSurfaceVariant),
+                    ),
                   ),
                 ],
               ),
@@ -171,21 +177,35 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildIndicador(ColorScheme cs) {
-    return Row(
-      children: List.generate(5, (i) {
-        return Expanded(
-          child: Container(
-            height: 3,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: i <= _paginaActual
-                  ? cs.primary
-                  : cs.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(2),
-            ),
+    final progress = 'Paso ${_paginaActual + 1} de 5';
+    return Semantics(
+      liveRegion: true,
+      label: progress,
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.sm,
+        children: [
+          Text(progress, style: Theme.of(context).textTheme.labelLarge),
+          Row(
+            spacing: AppSpacing.xs,
+            children: [
+              for (var i = 0; i < 5; i++)
+                Expanded(
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i <= _paginaActual
+                          ? cs.primary
+                          : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        );
-      }),
+        ],
+      ),
     );
   }
 
@@ -217,7 +237,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: TextField(
           controller: _presupuestoController,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+          ],
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 32,
@@ -261,7 +283,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             TextField(
               controller: _bolsilloMontoController,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+              ],
               decoration: const InputDecoration(
                 prefixText: '\$ ',
                 labelText: 'Saldo inicial (opcional)',
@@ -298,7 +322,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             TextField(
               controller: _txMontoController,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+              ],
               decoration: const InputDecoration(
                 prefixText: '\$ ',
                 labelText: 'Monto',
@@ -308,14 +334,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _txCategoriaId,
-              decoration: const InputDecoration(
-                labelText: 'Categoría',
-              ),
+              decoration: const InputDecoration(labelText: 'Categoría'),
               items: Categoria.predeterminadas
-                  .map((c) => DropdownMenuItem(
-                        value: c.id,
-                        child: Text(c.nombre),
-                      ))
+                  .map(
+                    (c) => DropdownMenuItem(value: c.id, child: Text(c.nombre)),
+                  )
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _txCategoriaId = v);
@@ -379,8 +402,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               if (_presupuestoFinal == 0 &&
                   _bolsilloNombre == null &&
                   !_txRegistrada)
-                Text('Puedes configurar todo desde Ajustes.',
-                    style: TextStyle(color: cs.onSurfaceVariant)),
+                Text(
+                  'Puedes configurar todo desde Ajustes.',
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
             ],
           ),
         ),
@@ -390,7 +415,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _resumenItem(IconData icono, String label, String valor, ColorScheme cs) {
+  Widget _resumenItem(
+    IconData icono,
+    String label,
+    String valor,
+    ColorScheme cs,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -408,10 +438,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-                Text(valor,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+                Text(
+                  valor,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -448,8 +485,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 2 * AppSpacing.xl)
-                  .clamp(0.0, double.infinity),
+              minHeight: (constraints.maxHeight - 2 * AppSpacing.xl).clamp(
+                0.0,
+                double.infinity,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -485,10 +524,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   padding: const EdgeInsets.only(top: AppSpacing.xl),
                   child: SizedBox(
                     width: double.infinity,
-                    child: FilledButton(
-                      onPressed: onBoton,
-                      child: Text(boton),
-                    ),
+                    child: FilledButton(onPressed: onBoton, child: Text(boton)),
                   ),
                 ),
               ],

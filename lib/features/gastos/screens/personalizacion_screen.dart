@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/monify_palette.dart';
 import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/widgets/finance_components.dart';
 import '../models/app_settings.dart';
 import '../widgets/appearance_scope.dart';
 
@@ -28,47 +29,52 @@ class PersonalizacionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final appearance = AppearanceScope.of(context);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Personalización')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.base,
+          AppSpacing.sm,
+          AppSpacing.base,
+          AppSpacing.xl,
+        ),
         children: [
-          Text(
-            'Tema activo · ${appearance.palette.label}',
-            style: theme.textTheme.headlineMedium,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Elige el color y la apariencia de Monify por separado.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          FinancePanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpacing.md,
+              children: [
+                FinanceHeading(
+                  'Tema activo · ${appearance.palette.label}',
+                  detail:
+                      'Elige el color y la apariencia de Monify por separado.',
+                ),
+                const Divider(height: 1),
+                const FinanceHeading('Apariencia'),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final mode in TemaApp.values)
+                      ChoiceChip(
+                        label: Text(AppSettings(tema: mode).temaLabel),
+                        selected: appearance.mode == mode,
+                        onSelected: (selected) {
+                          if (selected) {
+                            _apply(context, () => appearance.selectMode(mode));
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Apariencia', style: theme.textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              for (final mode in TemaApp.values)
-                ChoiceChip(
-                  label: Text(AppSettings(tema: mode).temaLabel),
-                  selected: appearance.mode == mode,
-                  onSelected: (selected) {
-                    if (selected) {
-                      _apply(context, () => appearance.selectMode(mode));
-                    }
-                  },
-                ),
-            ],
-          ),
           const SizedBox(height: AppSpacing.lg),
-          Text('Paleta de color', style: theme.textTheme.titleMedium),
+          const FinanceHeading('Paleta de color'),
           const SizedBox(height: AppSpacing.sm),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -105,8 +111,7 @@ class PersonalizacionScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: AppSpacing.xl),
-          Text('Vista previa', style: theme.textTheme.titleMedium),
-          Text('Datos de ejemplo', style: theme.textTheme.bodySmall),
+          const FinanceHeading('Vista previa', detail: 'Datos de ejemplo'),
           const SizedBox(height: AppSpacing.sm),
           const _ThemePreview(),
         ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
 import '../models/categoria.dart';
@@ -37,7 +38,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final resultado = InsightsCalculator(
       nombreCategoria: _nombreCategoria,
     ).calcular(gastos.cast());
-    if (mounted) setState(() { _insight = resultado; _cargando = false; });
+    if (mounted) {
+      setState(() {
+        _insight = resultado;
+        _cargando = false;
+      });
+    }
   }
 
   String _nombreCategoria(String id) =>
@@ -46,170 +52,120 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final insight = _insight;
 
     return Scaffold(
-      backgroundColor: cs.surface,
       appBar: AppBar(title: const Text('Insights')),
-      body: _cargando
+      body: _cargando || insight == null
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _cargar,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: _buildContent(cs),
+          : SafeArea(
+              top: false,
+              child: RefreshIndicator(
+                onRefresh: _cargar,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppSpacing.base),
+                  children: [
+                    if (insight.gastoSemanaActual == 0 &&
+                        insight.gastoSemanaAnterior == 0)
+                      const FinanceEmptyState(
+                        icon: Icons.insights_rounded,
+                        title: 'Sin gastos en este periodo',
+                        description: 'Registra gastos para ver tus insights.',
+                      )
+                    else ...[
+                      FinancePanel(child: _comparison(context, insight)),
+                      const SizedBox(height: AppSpacing.base),
+                      FinancePanel(
+                        child: FinanceMetricGroup(
+                          metrics: [
+                            FinanceMetric(
+                              label: 'Promedio diario esta semana',
+                              value: Formatos.moneda(insight.promedioDiario),
+                            ),
+                            if (insight.categoriaMayorId case final id?)
+                              FinanceMetric(
+                                label: 'Mayor gasto · ${_nombreCategoria(id)}',
+                                value: Formatos.moneda(
+                                  insight.montoCategoriaMayor,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (insight.mensajes.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.base),
+                        FinancePanel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: AppSpacing.md,
+                            children: [
+                              const FinanceHeading('Lectura de la semana'),
+                              for (final message in insight.mensajes)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.insights_rounded,
+                                      color: cs.primary,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Expanded(child: Text(message)),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
               ),
             ),
     );
   }
 
-  List<Widget> _buildContent(ColorScheme cs) {
-    final i = _insight!;
-
-    return [
-      for (final msg in i.mensajes)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: cs.subtleSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.12)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.auto_awesome_rounded, color: cs.primary, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    msg,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Widget _comparison(BuildContext context, InsightResult insight) {
+    final cs = Theme.of(context).colorScheme;
+    final max = insight.gastoSemanaActual > insight.gastoSemanaAnterior
+        ? insight.gastoSemanaActual
+        : insight.gastoSemanaAnterior;
+    final change = insight.porcentajeCambio;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.base,
+      children: [
+        const FinanceHeading(
+          'Gasto semanal',
+          detail: 'Semana actual frente a la anterior',
         ),
-
-      const SizedBox(height: 8),
-
-      _buildCard(
-        cs,
-        titulo: 'Esta semana vs anterior',
-        children: [
-          _fila('Semana actual', Formatos.moneda(i.gastoSemanaActual)),
-          _fila('Semana anterior', Formatos.moneda(i.gastoSemanaAnterior)),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Divider(color: cs.outlineVariant.withValues(alpha: 0.2)),
-          ),
-          _fila(
-            'Cambio',
-            '${i.porcentajeCambio >= 0 ? '+' : ''}${i.porcentajeCambio.toStringAsFixed(1)}%',
-            color: i.porcentajeCambio <= 0 ? cs.positivo : cs.negativo,
-          ),
-        ],
-      ),
-
-      const SizedBox(height: 12),
-
-      _buildCard(
-        cs,
-        titulo: 'Promedio diario',
-        children: [
-          Center(
-            child: Text(
-              Formatos.moneda(i.promedioDiario),
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: cs.primary,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              'por día esta semana',
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
-
-      const SizedBox(height: 12),
-
-      if (i.categoriaMayorId != null)
-        _buildCard(
-          cs,
-          titulo: 'Categoría con más gasto',
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  Text(
-                    _nombreCategoria(i.categoriaMayorId!),
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: cs.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    Formatos.moneda(i.montoCategoriaMayor),
-                    style: TextStyle(fontSize: 16, color: cs.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        FinanceChartBar(
+          label: 'Semana actual',
+          amount: insight.gastoSemanaActual,
+          total: max,
+          color: cs.negativo,
         ),
-    ];
-  }
-
-  Widget _buildCard(ColorScheme cs, {required String titulo, required List<Widget> children}) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: cs.cardSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant, letterSpacing: 0.2)),
-          const SizedBox(height: 14),
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  Widget _fila(String label, String valor, {Color? color}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 14)),
-          Text(valor, style: TextStyle(fontWeight: FontWeight.w600, color: color, fontSize: 14)),
-        ],
-      ),
+        FinanceChartBar(
+          label: 'Semana anterior',
+          amount: insight.gastoSemanaAnterior,
+          total: max,
+          color: cs.onSurfaceVariant,
+        ),
+        if (insight.gastoSemanaAnterior > 0)
+          FinanceMetric(
+            label: 'Variación frente a la semana anterior',
+            value: '${change > 0 ? '+' : ''}${change.toStringAsFixed(1)} %',
+            color: change > 0
+                ? cs.negativo
+                : (change < 0 ? cs.positivo : cs.onSurface),
+          )
+        else
+          Text(
+            'Sin gasto previo para calcular una variación',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+      ],
     );
   }
 }

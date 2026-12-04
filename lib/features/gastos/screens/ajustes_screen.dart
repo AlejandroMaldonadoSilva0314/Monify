@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/monify_brand.dart';
 import '../../../core/theme/app_design_system.dart';
 import '../../../core/widgets/monify_mark.dart';
+import '../../../core/widgets/finance_components.dart';
 
 import '../data/gasto_repository.dart';
 import '../logic/backup_service.dart';
@@ -62,11 +63,13 @@ class _AjustesScreenState extends State<AjustesScreen> {
   }
 
   Future<void> _sincNotificaciones() async {
-    await _notifService.guardarConfig(NotificacionConfig(
-      activado: _settings.notificacionesActivas,
-      hora: _settings.horaRecordatorio,
-      minuto: _settings.minutoRecordatorio,
-    ));
+    await _notifService.guardarConfig(
+      NotificacionConfig(
+        activado: _settings.notificacionesActivas,
+        hora: _settings.horaRecordatorio,
+        minuto: _settings.minutoRecordatorio,
+      ),
+    );
   }
 
   String _formatearEspacio(int bytes) {
@@ -78,128 +81,85 @@ class _AjustesScreenState extends State<AjustesScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-
     return Scaffold(
-      backgroundColor: cs.surface,
       appBar: AppBar(title: const Text('Ajustes')),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.only(top: 4, bottom: 32),
-              children: [
-                _headerPerfil(cs),
-                _seccion('General'),
-                _buildGrupo(cs, [
-                  _tileMoneda(cs),
-                  _tileFormatoFecha(cs),
-                  _tilePersonalizacion(cs),
-                  _tileReiniciarOnboarding(),
-                ]),
-                _seccion('Finanzas'),
-                _buildGrupo(cs, [
-                  _tilePresupuesto(cs),
-                  _tileDiaInicio(cs),
-                  _tileReiniciarDatos(cs),
-                ]),
-                _seccion('Notificaciones'),
-                _buildGrupo(cs, [
-                  _tileNotifActivas(),
-                  _tileHoraRecordatorio(cs),
-                ]),
-                _seccion('Datos'),
-                _buildGrupo(cs, [
-                  _tileExportar(cs),
-                  _tileImportar(cs),
-                  _tileEspacio(cs),
-                ]),
-                _seccion('Información'),
-                _buildGrupo(cs, [
-                  _tileVersion(),
-                  _tileEquipo(),
-                  _tilePolitica(),
-                  _tileTerminos(),
-                ]),
-              ],
+          : SafeArea(
+              top: false,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.base,
+                  AppSpacing.sm,
+                  AppSpacing.base,
+                  AppSpacing.lg,
+                ),
+                children: [
+                  const FinancePanel(
+                    child: Row(
+                      children: [
+                        MonifyMark(size: 52),
+                        SizedBox(width: AppSpacing.base),
+                        Expanded(
+                          child: FinanceHeading(
+                            MonifyBrand.name,
+                            detail: MonifyBrand.tagline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _buildGrupo('Apariencia', [_tilePersonalizacion(cs)]),
+                  _buildGrupo('Finanzas', [
+                    _tileMoneda(cs),
+                    _tileFormatoFecha(cs),
+                    _tilePresupuesto(cs),
+                    _tileDiaInicio(cs),
+                  ]),
+                  _buildGrupo('Notificaciones', [
+                    _tileNotifActivas(),
+                    _tileHoraRecordatorio(cs),
+                  ]),
+                  _buildGrupo('Datos y respaldos', [
+                    _tileExportar(cs),
+                    _tileImportar(cs),
+                    _tileEspacio(cs),
+                    _tileReiniciarDatos(cs),
+                  ]),
+                  _buildGrupo('Información de Monify', [
+                    _tileReiniciarOnboarding(),
+                    _tileVersion(),
+                    _tileEquipo(),
+                    _tilePolitica(),
+                    _tileTerminos(),
+                  ]),
+                ],
+              ),
             ),
     );
   }
 
-  Widget _headerPerfil(ColorScheme cs) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.base, AppSpacing.md, AppSpacing.base, AppSpacing.xs,
-      ),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: cs.outlineVariant),
-      ),
-      child: Row(
+  Widget _buildGrupo(String title, List<Widget> tiles) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.sm,
         children: [
-          const MonifyMark(size: 52),
-          const SizedBox(width: AppSpacing.base),
-          Expanded(
+          FinanceHeading(title),
+          FinancePanel(
+            padding: EdgeInsets.zero,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(MonifyBrand.name, style: textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Espacio: ${_formatearEspacio(_espacioBytes)}',
-                  style: textTheme.bodySmall,
-                ),
+                for (int i = 0; i < tiles.length; i++) ...[
+                  tiles[i],
+                  if (i < tiles.length - 1)
+                    const Divider(height: 1, indent: 56),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Text('v1.0.0', style: textTheme.labelMedium),
         ],
-      ),
-    );
-  }
-
-  Widget _buildGrupo(ColorScheme cs, List<Widget> tiles) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: Material(
-        color: cs.surfaceContainerLowest,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.12)),
-        ),
-        child: Column(
-          children: [
-            for (int i = 0; i < tiles.length; i++) ...[
-              tiles[i],
-              if (i < tiles.length - 1)
-                Divider(
-                  height: 1,
-                  indent: 56,
-                  endIndent: 0,
-                  color: cs.outlineVariant.withValues(alpha: 0.10),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _seccion(String titulo) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
-      child: Text(
-        titulo.toUpperCase(),
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.4,
-          color: Theme.of(context).colorScheme.primary,
-        ),
       ),
     );
   }
@@ -216,12 +176,19 @@ class _AjustesScreenState extends State<AjustesScreen> {
           builder: (_) => SimpleDialog(
             title: const Text('Seleccionar moneda'),
             children: AppSettings.monedas
-                .map((m) => SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, m),
-                      child: Text(m, style: TextStyle(
-                        fontWeight: m == _settings.moneda ? FontWeight.bold : FontWeight.normal,
-                      )),
-                    ))
+                .map(
+                  (m) => SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, m),
+                    child: Text(
+                      m,
+                      style: TextStyle(
+                        fontWeight: m == _settings.moneda
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                )
                 .toList(),
           ),
         );
@@ -244,15 +211,19 @@ class _AjustesScreenState extends State<AjustesScreen> {
           builder: (_) => SimpleDialog(
             title: const Text('Formato de fecha'),
             children: FormatoFecha.values
-                .map((f) => SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, f),
-                      child: Text(
-                        AppSettings(formatoFecha: f).formatoFechaLabel,
-                        style: TextStyle(
-                          fontWeight: f == _settings.formatoFecha ? FontWeight.bold : FontWeight.normal,
-                        ),
+                .map(
+                  (f) => SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, f),
+                    child: Text(
+                      AppSettings(formatoFecha: f).formatoFechaLabel,
+                      style: TextStyle(
+                        fontWeight: f == _settings.formatoFecha
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
-                    ))
+                    ),
+                  ),
+                )
                 .toList(),
           ),
         );
@@ -280,9 +251,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
     return ListTile(
       leading: _iconContainer(Icons.account_balance_wallet_rounded, cs),
       title: const Text('Presupuesto semanal'),
-      subtitle: Text(_settings.presupuestoSemanal > 0
-          ? '\$${_settings.presupuestoSemanal.toStringAsFixed(0)}'
-          : 'Sin configurar'),
+      subtitle: Text(
+        _settings.presupuestoSemanal > 0
+            ? '\$${_settings.presupuestoSemanal.toStringAsFixed(0)}'
+            : 'Sin configurar',
+      ),
       trailing: _chevron(cs),
       onTap: () async {
         final controller = TextEditingController(
@@ -338,15 +311,19 @@ class _AjustesScreenState extends State<AjustesScreen> {
           builder: (_) => SimpleDialog(
             title: const Text('Día de inicio'),
             children: DiaSemana.values
-                .map((d) => SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, d),
-                      child: Text(
-                        AppSettings(diaInicioSemana: d).diaInicioSemanaLabel,
-                        style: TextStyle(
-                          fontWeight: d == _settings.diaInicioSemana ? FontWeight.bold : FontWeight.normal,
-                        ),
+                .map(
+                  (d) => SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, d),
+                    child: Text(
+                      AppSettings(diaInicioSemana: d).diaInicioSemanaLabel,
+                      style: TextStyle(
+                        fontWeight: d == _settings.diaInicioSemana
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
-                    ))
+                    ),
+                  ),
+                )
                 .toList(),
           ),
         );
@@ -411,9 +388,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
           await widget.repository.guardarPresupuestoSemanal(0);
           await _actualizar(_settings.copyWith(presupuestoSemanal: 0));
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Datos reiniciados')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('Datos reiniciados')));
           }
         }
       },
@@ -440,8 +417,10 @@ class _AjustesScreenState extends State<AjustesScreen> {
       leading: _iconContainer(Icons.access_time_rounded, cs),
       title: const Text('Hora del recordatorio'),
       subtitle: Text(
-        TimeOfDay(hour: _settings.horaRecordatorio, minute: _settings.minutoRecordatorio)
-            .format(context),
+        TimeOfDay(
+          hour: _settings.horaRecordatorio,
+          minute: _settings.minutoRecordatorio,
+        ).format(context),
       ),
       trailing: _chevron(cs),
       onTap: _settings.notificacionesActivas
@@ -454,10 +433,12 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 ),
               );
               if (hora != null) {
-                await _actualizar(_settings.copyWith(
-                  horaRecordatorio: hora.hour,
-                  minutoRecordatorio: hora.minute,
-                ));
+                await _actualizar(
+                  _settings.copyWith(
+                    horaRecordatorio: hora.hour,
+                    minutoRecordatorio: hora.minute,
+                  ),
+                );
                 await _sincNotificaciones();
               }
             }
@@ -475,9 +456,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
           await BackupService(widget.repository).compartir();
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Error al exportar: $e')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('Error al exportar: $e')));
           }
         }
       },
@@ -496,23 +477,23 @@ class _AjustesScreenState extends State<AjustesScreen> {
           if (datos == null) return;
           final error = backup.validar(datos);
           if (error != null && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error)));
             return;
           }
           await backup.importar(datos);
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Respaldo importado')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('Respaldo importado')));
             await _cargar();
           }
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Error al importar: $e')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('Error al importar: $e')));
           }
         }
       },
@@ -542,9 +523,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
       leading: _iconContainer(Icons.info_rounded, cs),
       title: const Text('Acerca de ${MonifyBrand.name}'),
       trailing: _chevron(cs),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const AcercaDeScreen()),
-      ),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const AcercaDeScreen())),
     );
   }
 
@@ -557,11 +538,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
       onTap: () => _mostrarTextoLegal(
         'Política de privacidad',
         '${MonifyBrand.name} respeta tu privacidad.\n\n'
-        '• Todos tus datos se almacenan localmente en tu dispositivo.\n'
-        '• No recopilamos, transmitimos ni compartimos información personal.\n'
-        '• No utilizamos servicios de análisis ni rastreo.\n'
-        '• Al desinstalar la app, todos los datos se eliminan automáticamente.\n\n'
-        'Última actualización: junio 2026.',
+            '• Todos tus datos se almacenan localmente en tu dispositivo.\n'
+            '• No recopilamos, transmitimos ni compartimos información personal.\n'
+            '• No utilizamos servicios de análisis ni rastreo.\n'
+            '• Al desinstalar la app, todos los datos se eliminan automáticamente.\n\n'
+            'Última actualización: junio 2026.',
       ),
     );
   }
@@ -575,12 +556,12 @@ class _AjustesScreenState extends State<AjustesScreen> {
       onTap: () => _mostrarTextoLegal(
         'Términos y condiciones',
         'Al usar ${MonifyBrand.name} aceptas los siguientes términos:\n\n'
-        '• La app se proporciona "tal cual", sin garantías.\n'
-        '• ${MonifyBrand.name} es una herramienta de registro personal y no constituye asesoría financiera.\n'
-        '• Eres responsable de la exactitud de los datos que ingreses.\n'
-        '• No nos hacemos responsables por pérdida de datos debido a fallos del dispositivo.\n'
-        '• Te recomendamos hacer respaldos periódicos desde Ajustes > Exportar respaldo.\n\n'
-        'Última actualización: junio 2026.',
+            '• La app se proporciona "tal cual", sin garantías.\n'
+            '• ${MonifyBrand.name} es una herramienta de registro personal y no constituye asesoría financiera.\n'
+            '• Eres responsable de la exactitud de los datos que ingreses.\n'
+            '• No nos hacemos responsables por pérdida de datos debido a fallos del dispositivo.\n'
+            '• Te recomendamos hacer respaldos periódicos desde Ajustes > Exportar respaldo.\n\n'
+            'Última actualización: junio 2026.',
       ),
     );
   }
@@ -596,7 +577,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
         await _actualizar(_settings.copyWith(onboardingCompletado: false));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('El tutorial se mostrará al reiniciar la app')),
+            const SnackBar(
+              content: Text('El tutorial se mostrará al reiniciar la app'),
+            ),
           );
         }
       },
@@ -616,8 +599,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
   }
 
   Widget _chevron(ColorScheme cs) {
-    return Icon(Icons.chevron_right_rounded, size: 22,
-        color: cs.onSurfaceVariant.withValues(alpha: 0.5));
+    return Icon(
+      Icons.chevron_right_rounded,
+      size: 22,
+      color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+    );
   }
 
   void _mostrarTextoLegal(String titulo, String contenido) {
