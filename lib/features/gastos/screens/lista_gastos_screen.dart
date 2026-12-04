@@ -4,11 +4,13 @@ import '../../../core/monify_brand.dart';
 import '../../../core/widgets/monify_mark.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/palette_visuals.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
 import '../logic/plata_para_hoy.dart';
 import '../logic/presupuesto_semanal.dart';
 import '../logic/transaccion_filter.dart';
+import '../models/app_settings.dart';
 import '../models/categoria.dart';
 import '../models/gasto.dart';
 import '../models/transaccion_filtro.dart';
@@ -32,7 +34,7 @@ class ListaGastosScreen extends StatefulWidget {
   });
 
   final GastoRepository repository;
-  final void Function(dynamic)? onSettingsChanged;
+  final void Function(AppSettings)? onSettingsChanged;
 
   @override
   State<ListaGastosScreen> createState() => _ListaGastosScreenState();
@@ -270,62 +272,64 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            _MenuTile(
-              icon: Icons.auto_awesome_rounded,
-              label: 'Insights',
-              color: const Color(0xFFD97706),
-              onTap: () {
-                Navigator.pop(ctx);
-                _navegarA(InsightsScreen(repository: widget.repository));
-              },
-            ),
-            _MenuTile(
-              icon: Icons.flag_rounded,
-              label: 'Metas de ahorro',
-              color: const Color(0xFF059669),
-              onTap: () {
-                Navigator.pop(ctx);
-                _navegarA(MetasScreen(repository: widget.repository));
-              },
-            ),
-            _MenuTile(
-              icon: Icons.handshake_outlined,
-              label: 'Fiados',
-              color: const Color(0xFFEA580C),
-              onTap: () {
-                Navigator.pop(ctx);
-                _navegarA(FiadosScreen(repository: widget.repository));
-              },
-            ),
-            _MenuTile(
-              icon: Icons.category_rounded,
-              label: 'Categorías',
-              color: const Color(0xFF3B82F6),
-              onTap: () {
-                Navigator.pop(ctx);
-                _navegarA(CategoriasScreen(repository: widget.repository));
-              },
-            ),
-            _MenuTile(
-              icon: Icons.settings_rounded,
-              label: 'Ajustes',
-              color: cs.onSurfaceVariant,
-              onTap: () {
-                Navigator.pop(ctx);
-                _navegarA(AjustesScreen(
-                  repository: widget.repository,
-                  onSettingsChanged: (s) {
-                    widget.onSettingsChanged?.call(s);
-                  },
-                ));
-              },
-            ),
-            const SizedBox(height: 16),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              _MenuTile(
+                icon: Icons.auto_awesome_rounded,
+                label: 'Insights',
+                color: cs.alerta,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _navegarA(InsightsScreen(repository: widget.repository));
+                },
+              ),
+              _MenuTile(
+                icon: Icons.flag_rounded,
+                label: 'Metas de ahorro',
+                color: cs.ahorro,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _navegarA(MetasScreen(repository: widget.repository));
+                },
+              ),
+              _MenuTile(
+                icon: Icons.handshake_outlined,
+                label: 'Fiados',
+                color: cs.tertiary,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _navegarA(FiadosScreen(repository: widget.repository));
+                },
+              ),
+              _MenuTile(
+                icon: Icons.category_rounded,
+                label: 'Categorías',
+                color: cs.primary,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _navegarA(CategoriasScreen(repository: widget.repository));
+                },
+              ),
+              _MenuTile(
+                icon: Icons.settings_rounded,
+                label: 'Ajustes',
+                color: cs.onSurfaceVariant,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _navegarA(AjustesScreen(
+                    repository: widget.repository,
+                    onSettingsChanged: (s) {
+                      widget.onSettingsChanged?.call(s);
+                    },
+                  ));
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );
@@ -368,7 +372,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  gradient: cs.heroGradient,
+                  gradient: PaletteVisuals.of(context).hero,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(

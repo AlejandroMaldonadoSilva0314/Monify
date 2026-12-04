@@ -2,35 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_design_system.dart';
+import 'monify_palette.dart';
+import 'palette_visuals.dart';
 
 export 'app_design_system.dart';
 
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData light([MonifyPalette palette = MonifyPalette.premium]) =>
+      _build(Brightness.light, palette);
+  static ThemeData dark([MonifyPalette palette = MonifyPalette.premium]) =>
+      _build(Brightness.dark, palette);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, MonifyPalette palette) {
     final isDark = brightness == Brightness.dark;
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: brightness,
-      primary: isDark ? AppColors.accent1 : AppColors.primary,
-      onPrimary: isDark ? AppColors.base900 : Colors.white,
-      surface: isDark ? AppColors.base900 : AppColors.lightBackground,
-      surfaceContainerLowest: isDark ? AppColors.surface100 : Colors.white,
-      surfaceContainerLow: isDark
-          ? AppColors.surface200
-          : const Color(0xFFF1F0F8),
-      surfaceContainer: isDark ? AppColors.surface300 : const Color(0xFFEBEAF4),
-      surfaceContainerHigh: isDark
-          ? const Color(0xFF38304B)
-          : const Color(0xFFE4E3EF),
-      surfaceContainerHighest: isDark
-          ? const Color(0xFF423953)
-          : const Color(0xFFDBDAE8),
-    );
+    final colorScheme = palette == MonifyPalette.premium
+        ? _premiumScheme(brightness)
+        : ColorScheme.fromSeed(seedColor: palette.seed, brightness: brightness);
 
     final textTheme = _textTheme(colorScheme);
 
@@ -39,6 +28,7 @@ class AppTheme {
       fontFamily: AppTypography.fontFamily,
       brightness: brightness,
       colorScheme: colorScheme,
+      extensions: [PaletteVisuals.forPalette(palette)],
       textTheme: textTheme,
       scaffoldBackgroundColor: colorScheme.surface,
 
@@ -51,7 +41,7 @@ class AppTheme {
         systemOverlayStyle: isDark
             ? SystemUiOverlayStyle.light.copyWith(
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: AppColors.base900,
+                systemNavigationBarColor: colorScheme.surface,
               )
             : SystemUiOverlayStyle.dark.copyWith(
                 statusBarColor: Colors.transparent,
@@ -124,7 +114,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.xxl),
         ),
         elevation: 0,
-        backgroundColor: isDark ? AppColors.surface100 : Colors.white,
+        backgroundColor: colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
       ),
 
@@ -134,7 +124,7 @@ class AppTheme {
             top: Radius.circular(AppRadius.xxl),
           ),
         ),
-        backgroundColor: isDark ? AppColors.surface100 : Colors.white,
+        backgroundColor: colorScheme.surfaceContainerLowest,
         showDragHandle: true,
         elevation: 0,
       ),
@@ -158,7 +148,9 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
         elevation: 0,
-        backgroundColor: isDark ? AppColors.base800 : Colors.white,
+        backgroundColor: palette == MonifyPalette.premium && isDark
+            ? AppColors.base800
+            : colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colorScheme.primaryContainer,
         iconTheme: WidgetStateProperty.resolveWith(
@@ -204,8 +196,31 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        backgroundColor: isDark ? AppColors.surface200 : AppColors.surface100,
+        backgroundColor: colorScheme.inverseSurface,
+        contentTextStyle: TextStyle(color: colorScheme.onInverseSurface),
       ),
+    );
+  }
+
+  static ColorScheme _premiumScheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return ColorScheme.fromSeed(
+      seedColor: AppColors.primary,
+      brightness: brightness,
+      primary: isDark ? AppColors.accent1 : AppColors.primary,
+      onPrimary: isDark ? AppColors.base900 : Colors.white,
+      surface: isDark ? AppColors.base900 : AppColors.lightBackground,
+      surfaceContainerLowest: isDark ? AppColors.surface100 : Colors.white,
+      surfaceContainerLow: isDark
+          ? AppColors.surface200
+          : const Color(0xFFF1F0F8),
+      surfaceContainer: isDark ? AppColors.surface300 : const Color(0xFFEBEAF4),
+      surfaceContainerHigh: isDark
+          ? const Color(0xFF38304B)
+          : const Color(0xFFE4E3EF),
+      surfaceContainerHighest: isDark
+          ? const Color(0xFF423953)
+          : const Color(0xFFDBDAE8),
     );
   }
 

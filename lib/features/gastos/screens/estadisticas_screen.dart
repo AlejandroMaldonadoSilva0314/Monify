@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
 import '../data/gasto_repository.dart';
 import '../logic/estadisticas_calculator.dart';
@@ -157,7 +158,7 @@ class _HeaderResumen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: AppGradients.hero,
+        gradient: PaletteVisuals.of(context).hero,
         boxShadow: AppShadows.hero,
       ),
       child: SafeArea(
@@ -406,11 +407,7 @@ class _TarjetaTop3 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const colores = [
-      Color(0xFF7B2FF7),
-      Color(0xFFA855F7),
-      Color(0xFFC084FC),
-    ];
+    final colores = cs.chartColors;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.base),

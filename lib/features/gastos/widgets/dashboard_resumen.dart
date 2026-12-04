@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
 
 class DashboardResumen extends StatelessWidget {
@@ -80,13 +81,19 @@ class _HeroPlataHoy extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: esPositivo ? AppGradients.hero : const LinearGradient(
+        gradient: esPositivo ? PaletteVisuals.of(context).hero : const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF3B1010), Color(0xFF7F1D1D)],
         ),
         borderRadius: BorderRadius.circular(AppRadius.xxl),
-        boxShadow: AppShadows.hero,
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.17),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.xxl),
@@ -203,7 +210,7 @@ class _HeroPlataHoy extends StatelessWidget {
                         : 'Sin presupuesto disponible',
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.white.withValues(alpha: 0.72),
+                      color: Colors.white.withValues(alpha: 0.9),
                       fontWeight: FontWeight.w400,
                       letterSpacing: 0.1,
                     ),
@@ -244,7 +251,7 @@ class _HeroPlataHoy extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white.withValues(alpha: 0.70),
+                            color: Colors.white.withValues(alpha: 0.9),
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -506,8 +513,8 @@ class _TarjetaPresupuesto extends StatelessWidget {
                         colors: excedido
                             ? [cs.alerta, cs.alerta.withValues(alpha: 0.8)]
                             : [
-                                const Color(0xFF7B2FF7),
-                                const Color(0xFFA855F7),
+                                cs.primary,
+                                cs.tertiary,
                               ],
                       ),
                       borderRadius: BorderRadius.circular(AppRadius.pill),

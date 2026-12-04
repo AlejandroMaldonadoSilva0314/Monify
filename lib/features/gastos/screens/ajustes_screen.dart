@@ -10,7 +10,9 @@ import '../logic/notificacion_service.dart';
 import '../logic/settings_service.dart';
 import '../models/app_settings.dart';
 import '../models/notificacion_config.dart';
+import '../widgets/appearance_scope.dart';
 import 'acerca_de_screen.dart';
+import 'personalizacion_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
   const AjustesScreen({
@@ -55,7 +57,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
   Future<void> _actualizar(AppSettings nueva) async {
     setState(() => _settings = nueva);
-    await _settingsService.guardar(nueva);
+    await _settingsService.guardar(nueva, incluirApariencia: false);
     widget.onSettingsChanged(nueva);
   }
 
@@ -90,7 +92,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 _buildGrupo(cs, [
                   _tileMoneda(cs),
                   _tileFormatoFecha(cs),
-                  _tileTema(cs),
+                  _tilePersonalizacion(cs),
                   _tileReiniciarOnboarding(),
                 ]),
                 _seccion('Finanzas'),
@@ -162,30 +164,26 @@ class _AjustesScreenState extends State<AjustesScreen> {
   Widget _buildGrupo(ColorScheme cs, List<Widget> tiles) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: 0.12),
-            ),
-          ),
-          child: Column(
-            children: [
-              for (int i = 0; i < tiles.length; i++) ...[
-                tiles[i],
-                if (i < tiles.length - 1)
-                  Divider(
-                    height: 1,
-                    indent: 56,
-                    endIndent: 0,
-                    color: cs.outlineVariant.withValues(alpha: 0.10),
-                  ),
-              ],
+      child: Material(
+        color: cs.surfaceContainerLowest,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.12)),
+        ),
+        child: Column(
+          children: [
+            for (int i = 0; i < tiles.length; i++) ...[
+              tiles[i],
+              if (i < tiles.length - 1)
+                Divider(
+                  height: 1,
+                  indent: 56,
+                  endIndent: 0,
+                  color: cs.outlineVariant.withValues(alpha: 0.10),
+                ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -265,34 +263,16 @@ class _AjustesScreenState extends State<AjustesScreen> {
     );
   }
 
-  Widget _tileTema(ColorScheme cs) {
+  Widget _tilePersonalizacion(ColorScheme cs) {
+    final appearance = AppearanceScope.of(context);
     return ListTile(
-      leading: _iconContainer(Icons.palette_rounded, cs),
-      title: const Text('Tema'),
-      subtitle: Text(_settings.temaLabel),
-      trailing: _chevron(cs),
-      onTap: () async {
-        final seleccion = await showDialog<TemaApp>(
-          context: context,
-          builder: (_) => SimpleDialog(
-            title: const Text('Seleccionar tema'),
-            children: TemaApp.values
-                .map((t) => SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, t),
-                      child: Text(
-                        AppSettings(tema: t).temaLabel,
-                        style: TextStyle(
-                          fontWeight: t == _settings.tema ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
-                    ))
-                .toList(),
-          ),
-        );
-        if (seleccion != null && seleccion != _settings.tema) {
-          await _actualizar(_settings.copyWith(tema: seleccion));
-        }
-      },
+      leading: _iconContainer(Icons.palette_outlined, cs),
+      title: const Text('Personalización'),
+      subtitle: Text(appearance.palette.label),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PersonalizacionScreen()),
+      ),
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
 import '../data/gasto_repository.dart';
 import '../models/fiado.dart';
@@ -258,7 +259,7 @@ class _ResumenFiados extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: colorScheme.accentGradient,
+              gradient: PaletteVisuals.of(context).hero,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Column(

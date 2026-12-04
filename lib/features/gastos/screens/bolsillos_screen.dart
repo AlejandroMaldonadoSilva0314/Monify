@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/palette_visuals.dart';
 import '../../../core/utils/formatos.dart';
 import '../data/gasto_repository.dart';
 import '../models/bolsillo.dart';
@@ -239,7 +240,7 @@ class _BolsilloCard extends StatelessWidget {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      gradient: colorScheme.accentGradient,
+                      gradient: PaletteVisuals.of(context).hero,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Icon(Icons.wallet_rounded, color: Colors.white, size: 26),

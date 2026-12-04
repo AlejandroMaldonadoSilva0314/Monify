@@ -23,42 +23,19 @@ extension ColorSchemeTokens on ColorScheme {
 
   Color get onAccentSurface => Colors.white;
 
-  LinearGradient get heroGradient => AppGradients.hero;
-
-  LinearGradient get accentGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: _isDark
-        ? [AppColors.surface100, AppColors.surface300]
-        : [const Color(0xFF4F46E5), const Color(0xFF818CF8)],
-  );
-
-  LinearGradient get successGradient => AppGradients.success;
-
-  Color get cardSurface => _isDark ? AppColors.surface100 : Colors.white;
+  Color get cardSurface => surfaceContainerLowest;
   Color get cardBorder => _isDark
       ? Colors.white.withValues(alpha: 0.07)
       : Colors.black.withValues(alpha: 0.04);
-  Color get subtleSurface =>
-      _isDark ? AppColors.surface200 : AppColors.lightBackground;
+  Color get subtleSurface => surfaceContainerLow;
 
-  List<Color> get chartColors => _isDark
-      ? [
-          AppColors.primary,
-          const Color(0xFFA855F7),
-          const Color(0xFF22C55E),
-          const Color(0xFFFFB86C),
-          const Color(0xFFE879F9),
-          const Color(0xFF67E8F9),
-          AppColors.expense,
-        ]
-      : [
-          AppColors.primary,
-          const Color(0xFF4F46E5),
-          const Color(0xFF059669),
-          const Color(0xFFD97706),
-          const Color(0xFF9333EA),
-          const Color(0xFF0891B2),
-          const Color(0xFFE11D48),
-        ];
+  List<Color> get chartColors => [
+    primary,
+    tertiary,
+    ahorro,
+    alerta,
+    positivo,
+    secondary,
+    negativo,
+  ];
 }

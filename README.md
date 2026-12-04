@@ -8,7 +8,7 @@
 - Presupuesto semanal, cálculo de «Plata para Hoy», estadísticas e insights.
 - Bolsillos, metas de ahorro y registro de fiados por cobrar o pagar.
 - Recordatorios locales y respaldo e importación en JSON.
-- Onboarding guiado y modos claro, oscuro y del sistema.
+- Onboarding guiado y ocho paletas desde Ajustes → Personalización. El color se guarda por separado de la apariencia clara, oscura o del sistema.
 
 ## Desarrollo en Android
 
@@ -30,4 +30,4 @@ flutter build apk --debug
 
 ## Estado
 
-La Fase 01 incorpora la identidad de Monify en la interfaz, el launcher y el arranque de Android. El APK debug es el artefacto de validación local.
+La Fase 02 integra la personalización de color sobre la identidad de Monify. El APK debug es el artefacto de validación local.
