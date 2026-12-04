@@ -8,19 +8,23 @@ class FinancePanel extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.base),
+    this.color,
+    this.radius = AppRadius.xl,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final Color? color;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.cardSurface,
+      color: color ?? colors.cardSurface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: BorderRadius.circular(radius),
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .45)),
       ),
       child: Padding(padding: padding, child: child),
@@ -46,6 +50,7 @@ class FinanceHeading extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(
+                container: true,
                 header: true,
                 child: Text(title, style: theme.textTheme.titleLarge),
               ),
@@ -73,11 +78,13 @@ class FinanceMetric extends StatelessWidget {
     required this.label,
     required this.value,
     this.color,
+    this.emphasized = false,
   });
 
   final String label;
   final String value;
   final Color? color;
+  final bool emphasized;
 
   @override
   Widget build(BuildContext context) {
@@ -87,15 +94,24 @@ class FinanceMetric extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: theme.textTheme.labelMedium),
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             value,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style:
+                (emphasized
+                        ? theme.textTheme.headlineSmall
+                        : theme.textTheme.titleMedium)
+                    ?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
           ),
         ],
       ),
@@ -113,7 +129,9 @@ class FinanceMetricGroup extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final minColumn = MediaQuery.textScalerOf(context).scale(105);
-        final horizontal = constraints.maxWidth >= minColumn * metrics.length;
+        final horizontal =
+            constraints.maxWidth >=
+            minColumn * metrics.length + AppSpacing.md * (metrics.length - 1);
         return Flex(
           direction: horizontal ? Axis.horizontal : Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,6 +198,7 @@ class FinanceProgress extends StatelessWidget {
     required this.color,
     this.background,
     this.animate = false,
+    this.thickness = 6,
   });
 
   final double value;
@@ -187,6 +206,7 @@ class FinanceProgress extends StatelessWidget {
   final Color color;
   final Color? background;
   final bool animate;
+  final double thickness;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +215,7 @@ class FinanceProgress extends StatelessWidget {
       value: progress,
       semanticsLabel: label,
       semanticsValue: '${(target * 100).round()} %',
-      minHeight: 6,
+      minHeight: thickness,
       borderRadius: BorderRadius.circular(AppRadius.pill),
       color: color,
       backgroundColor:
@@ -221,6 +241,8 @@ class FinanceChartBar extends StatelessWidget {
     required this.total,
     required this.color,
     this.showShare = false,
+    this.alignValues = false,
+    this.leading,
   });
 
   final String label;
@@ -228,6 +250,8 @@ class FinanceChartBar extends StatelessWidget {
   final double total;
   final Color color;
   final bool showShare;
+  final bool alignValues;
+  final IconData? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -242,13 +266,36 @@ class FinanceChartBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.xs,
-            children: [
-              Text(label, style: theme.bodyMedium),
-              Text(detail, style: theme.labelLarge),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: alignValues
+                  ? WrapAlignment.spaceBetween
+                  : WrapAlignment.start,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (leading case final icon?)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      Icon(icon, color: color, size: 17),
+                      Flexible(child: Text(label, style: theme.bodyMedium)),
+                    ],
+                  )
+                else
+                  Text(label, style: theme.bodyMedium),
+                Text(
+                  detail,
+                  style: theme.labelLarge?.copyWith(
+                    fontWeight: alignValues ? FontWeight.w700 : null,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           FinanceProgress(

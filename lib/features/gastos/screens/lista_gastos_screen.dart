@@ -396,11 +396,27 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
             const SizedBox(height: AppSpacing.base),
           ],
           if (!_mostrarBusqueda) ...[
-            FinanceHeading(
-              _saludoDelDia(),
-              detail: Formatos.fecha(DateTime.now()),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  Text(
+                    _saludoDelDia(),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(
+                    Formatos.fecha(DateTime.now()),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
             DashboardResumen(
               ingresos: _totalIngresos,
               gastos: _totalGastos,
@@ -413,8 +429,6 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
               onEditarPresupuesto: _actualizarPresupuesto,
             ),
             const SizedBox(height: AppSpacing.lg),
-            const FinanceHeading('Acciones rápidas'),
-            const SizedBox(height: AppSpacing.sm),
             _accesosRapidos(),
             const SizedBox(height: AppSpacing.lg),
             if (_bolsillos.isNotEmpty) ...[
@@ -426,6 +440,8 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                 ),
               ),
               FinancePanel(
+                color: cs.surfaceContainerLow,
+                radius: AppRadius.lg,
                 child: FinanceMetricGroup(
                   metrics: [
                     for (final bolsillo in _bolsillos.take(3))
@@ -541,10 +557,12 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scaledLabel = MediaQuery.textScalerOf(context).scale(14);
-        final columns = constraints.maxWidth >= scaledLabel * 29
+        final scaledLabel = MediaQuery.textScalerOf(context).scale(12);
+        final compact =
+            constraints.maxWidth >= scaledLabel * 28 + AppSpacing.xl;
+        final columns = compact
             ? 4
-            : constraints.maxWidth >= scaledLabel * 15
+            : constraints.maxWidth >= scaledLabel * 17
             ? 2
             : 1;
         final width =
@@ -556,20 +574,44 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
             for (final (icon, title, color, open) in actions)
               SizedBox(
                 width: width,
-                child: OutlinedButton(
+                child: TextButton(
                   onPressed: open,
-                  style: OutlinedButton.styleFrom(
+                  style: TextButton.styleFrom(
+                    backgroundColor: cs.surfaceContainerLow,
+                    foregroundColor: cs.onSurface,
+                    minimumSize: const Size(48, 64),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
+                      horizontal: AppSpacing.xs,
                       vertical: AppSpacing.md,
                     ),
-                    alignment: Alignment.centerLeft,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                    textStyle: Theme.of(context).textTheme.labelMedium,
                   ),
-                  child: Row(
+                  child: Column(
+                    spacing: AppSpacing.sm,
                     children: [
-                      Icon(icon, size: 19, color: color),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: Text(title)),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: .10),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Icon(icon, size: 20, color: color),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: columns == 4
+                              ? MediaQuery.textScalerOf(context).scale(34)
+                              : 0,
+                        ),
+                        child: Center(
+                          child: Text(title, textAlign: TextAlign.center),
+                        ),
+                      ),
                     ],
                   ),
                 ),

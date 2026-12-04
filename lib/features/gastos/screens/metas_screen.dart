@@ -241,6 +241,8 @@ class _MetasScreenState extends State<MetasScreen> {
                   )
                 else ...[
                   FinancePanel(
+                    color: cs.surfaceContainerLow,
+                    radius: AppRadius.xxl,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -255,6 +257,7 @@ class _MetasScreenState extends State<MetasScreen> {
                             FinanceMetric(
                               label: 'Ahorrado',
                               value: Formatos.moneda(ahorrado),
+                              emphasized: true,
                               color: cs.positivo,
                             ),
                             FinanceMetric(
@@ -269,6 +272,7 @@ class _MetasScreenState extends State<MetasScreen> {
                             value: ahorrado / objetivo,
                             label: 'Avance general',
                             color: cs.primary,
+                            thickness: 8,
                           ),
                         ],
                       ],
@@ -332,6 +336,7 @@ class _MetaCard extends StatelessWidget {
     final alcanzada =
         meta.montoObjetivo > 0 && meta.montoActual >= meta.montoObjetivo;
     final color = alcanzada ? cs.positivo : cs.primary;
+    final porcentaje = '${(meta.progreso * 100).round()} %';
     final estado = meta.montoActual > meta.montoObjetivo && alcanzada
         ? 'Objetivo superado'
         : alcanzada
@@ -343,21 +348,27 @@ class _MetaCard extends StatelessWidget {
         : 'En curso';
 
     return FinancePanel(
+      radius: AppRadius.lg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                alcanzada ? Icons.check_circle_outline : Icons.flag_outlined,
-                color: color,
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: color.withValues(alpha: .12),
+                foregroundColor: color,
+                child: Icon(
+                  alcanzada ? Icons.check_rounded : Icons.flag_outlined,
+                  size: 18,
+                ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(meta.nombre, style: theme.textTheme.titleMedium),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Gestionar meta',
+                tooltip: 'Gestionar meta ${meta.nombre}',
                 onSelected: (value) {
                   switch (value) {
                     case 'abonar':
@@ -392,6 +403,7 @@ class _MetaCard extends StatelessWidget {
               FinanceMetric(
                 label: 'Ahorrado',
                 value: Formatos.moneda(meta.montoActual),
+                emphasized: true,
               ),
               FinanceMetric(
                 label: 'Objetivo',
@@ -400,29 +412,62 @@ class _MetaCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text(
+                  estado,
+                  style: theme.textTheme.labelLarge?.copyWith(color: color),
+                ),
+                Text(
+                  porcentaje,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
           FinanceProgress(
             value: meta.progreso,
             label: 'Progreso de ${meta.nombre}',
             color: color,
+            thickness: 8,
             animate: true,
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            '$estado · ${(meta.progreso * 100).round()} %',
-            style: theme.textTheme.labelLarge?.copyWith(color: color),
-          ),
-          if (!alcanzada) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Faltan ${Formatos.moneda(meta.faltante)}',
-              style: theme.textTheme.bodyMedium,
-            ),
-          ],
-          if (onAbonar != null)
-            TextButton.icon(
-              onPressed: onAbonar,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Abonar'),
+          if (!alcanzada || onAbonar != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    if (!alcanzada)
+                      Text(
+                        'Faltan ${Formatos.moneda(meta.faltante)}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    if (onAbonar != null)
+                      FilledButton.tonalIcon(
+                        onPressed: onAbonar,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Abonar'),
+                      ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),

@@ -80,132 +80,157 @@ class DashboardResumen extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: PaletteVisuals.of(context).hero,
-            borderRadius: BorderRadius.circular(AppRadius.xxl),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.base,
-              AppSpacing.lg,
-              AppSpacing.lg,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.today_outlined,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Plata para Hoy',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
+        FinancePanel(
+          padding: EdgeInsets.zero,
+          radius: AppRadius.xxl,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: PaletteVisuals.of(context).hero,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.base,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Plata para Hoy',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  Formatos.moneda(plataParaHoy),
-                  style: theme.textTheme.displayLarge?.copyWith(
-                    color: Colors.white,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (deficit || agotado) ...[
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 18,
-                        color: Colors.white,
+                      Text(
+                        Formatos.moneda(plataParaHoy),
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          color: Colors.white,
+                          fontSize: 46,
+                          letterSpacing: -1.6,
+                          height: 1.12,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpacing.sm,
+                        children: [
+                          if (deficit || agotado)
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              color: Colors.white,
+                              size: 19,
+                            ),
+                          Expanded(
+                            child: Text(
+                              estado,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
-                    Expanded(
-                      child: Text(
-                        estado,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Divider(height: 1, color: Colors.white.withValues(alpha: .36)),
-                Row(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Presupuesto semanal',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: Colors.white,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Presupuesto semanal',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => _mostrarPresupuesto(context),
+                          tooltip: tienePresupuesto
+                              ? 'Editar presupuesto'
+                              : 'Definir presupuesto',
+                          icon: Icon(
+                            tienePresupuesto
+                                ? Icons.edit_outlined
+                                : Icons.add_rounded,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (tienePresupuesto) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: FinanceProgress(
+                          value: gastadoSemana / presupuestoSemanal,
+                          label: 'Presupuesto semanal usado',
+                          color: agotado ? cs.negativo : cs.primary,
+                          thickness: 7,
                         ),
                       ),
-                    ),
-                    IconButton(
-                      onPressed: () => _mostrarPresupuesto(context),
-                      tooltip: tienePresupuesto
-                          ? 'Editar presupuesto'
-                          : 'Definir presupuesto',
-                      icon: Icon(
-                        tienePresupuesto
-                            ? Icons.edit_outlined
-                            : Icons.add_rounded,
-                        color: Colors.white,
-                        size: 20,
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: AppSpacing.md,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          Text(
+                            '${Formatos.moneda(gastadoSemana)} de ${Formatos.moneda(presupuestoSemanal)}',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            diasRestantes == 1
+                                ? 'Último día'
+                                : '$diasRestantes días restantes',
+                            semanticsLabel: diasRestantes == 1
+                                ? 'Último día'
+                                : '$diasRestantes días restantes, incluido hoy',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    ] else
+                      Text(
+                        'Sin configurar',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
                   ],
                 ),
-                if (tienePresupuesto) ...[
-                  FinanceProgress(
-                    value: gastadoSemana / presupuestoSemanal,
-                    label: 'Presupuesto semanal usado',
-                    color: Colors.white,
-                    background: Colors.white.withValues(alpha: .27),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    '${Formatos.moneda(gastadoSemana)} de ${Formatos.moneda(presupuestoSemanal)} usados',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
-                  Text(
-                    diasRestantes == 1
-                        ? 'Un día restante · hoy'
-                        : '$diasRestantes días restantes · incluye hoy',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
-                ] else
-                  Text(
-                    'Sin configurar',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
         FinancePanel(
+          color: cs.surfaceContainerLow,
+          radius: AppRadius.lg,
           child: FinanceMetricGroup(
             metrics: [
               FinanceMetric(

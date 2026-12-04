@@ -34,6 +34,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
   late TipoTransaccion _tipo;
   String? _bolsilloId;
   bool _guardando = false;
+  bool _mostrarValidacion = false;
   String? _errorGuardar;
 
   @override
@@ -68,7 +69,13 @@ class _RegistroScreenState extends State<RegistroScreen> {
   }
 
   Future<void> _guardar() async {
-    if (_guardando || !_formKey.currentState!.validate()) return;
+    if (_guardando) return;
+    if (!_formKey.currentState!.validate()) {
+      if (!_mostrarValidacion) {
+        setState(() => _mostrarValidacion = true);
+      }
+      return;
+    }
     FocusScope.of(context).unfocus();
 
     setState(() {
@@ -120,6 +127,9 @@ class _RegistroScreenState extends State<RegistroScreen> {
             constraints: const BoxConstraints(maxWidth: 600),
             child: Form(
               key: _formKey,
+              autovalidateMode: _mostrarValidacion
+                  ? AutovalidateMode.onUserInteraction
+                  : AutovalidateMode.disabled,
               child: Column(
                 children: [
                   Expanded(

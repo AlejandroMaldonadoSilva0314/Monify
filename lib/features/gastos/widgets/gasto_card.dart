@@ -51,6 +51,7 @@ class GastoCard extends StatelessWidget {
     final monto = '${ingreso ? '+' : '−'}${Formatos.moneda(gasto.monto)}';
 
     return FinancePanel(
+      radius: AppRadius.lg,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,26 +71,47 @@ class GastoCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(gasto.titulo, style: theme.textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${categoria?.nombre ?? gasto.categoriaId} · ${Formatos.fecha(gasto.fecha)}',
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final ladoALado =
+                    constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(195);
+                final descripcion = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpacing.xs,
+                  children: [
+                    Text(gasto.titulo, style: theme.textTheme.titleSmall),
+                    Text(
+                      '${categoria?.nombre ?? gasto.categoriaId} · ${Formatos.fecha(gasto.fecha)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                );
+                final importe = Text(
                   monto,
+                  textAlign: ladoALado ? TextAlign.end : TextAlign.start,
                   semanticsLabel:
                       '${ingreso ? 'Ingreso' : 'Gasto'} ${Formatos.moneda(gasto.monto)}',
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: color,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                ),
-              ],
+                );
+                return Flex(
+                  direction: ladoALado ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    if (ladoALado)
+                      Expanded(child: descripcion)
+                    else
+                      descripcion,
+                    if (ladoALado) Flexible(child: importe) else importe,
+                  ],
+                );
+              },
             ),
           ),
           if (onEliminar != null)

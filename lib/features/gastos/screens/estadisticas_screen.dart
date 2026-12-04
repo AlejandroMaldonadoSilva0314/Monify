@@ -144,46 +144,37 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                   ),
                   const SizedBox(height: AppSpacing.base),
                   FinancePanel(
+                    color: cs.surfaceContainerLow,
+                    radius: AppRadius.xxl,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: AppSpacing.base,
                       children: [
                         const FinanceHeading('Resumen mensual'),
-                        FinanceMetricGroup(
-                          metrics: [
-                            FinanceMetric(
-                              label: 'Ingresos',
-                              value: Formatos.moneda(stats.totalIngresos),
-                              color: cs.positivo,
-                            ),
-                            FinanceMetric(
-                              label: 'Gastos',
-                              value: Formatos.moneda(stats.totalGastos),
-                              color: cs.negativo,
-                            ),
-                          ],
-                        ),
                         FinanceMetric(
                           label: 'Ahorro neto',
                           value: Formatos.moneda(stats.ahorroNeto),
+                          emphasized: true,
                           color: stats.ahorroNeto < 0
                               ? cs.negativo
                               : cs.onSurface,
                         ),
-                        if (comparisonMax > 0) ...[
-                          FinanceChartBar(
-                            label: 'Ingresos',
-                            amount: stats.totalIngresos,
-                            total: comparisonMax,
-                            color: cs.positivo,
-                          ),
-                          FinanceChartBar(
-                            label: 'Gastos',
-                            amount: stats.totalGastos,
-                            total: comparisonMax,
-                            color: cs.negativo,
-                          ),
-                        ],
+                        FinanceChartBar(
+                          label: 'Ingresos',
+                          amount: stats.totalIngresos,
+                          total: comparisonMax,
+                          color: cs.positivo,
+                          alignValues: true,
+                          leading: Icons.arrow_upward_rounded,
+                        ),
+                        FinanceChartBar(
+                          label: 'Gastos',
+                          amount: stats.totalGastos,
+                          total: comparisonMax,
+                          color: cs.negativo,
+                          alignValues: true,
+                          leading: Icons.arrow_downward_rounded,
+                        ),
                       ],
                     ),
                   ),
@@ -213,6 +204,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                               total: stats.totalGastos,
                               color: cs.primary,
                               showShare: true,
+                              alignValues: true,
                             ),
                         ],
                       ),

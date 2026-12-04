@@ -150,7 +150,8 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final saldos = [
       for (final bolsillo in _bolsillos) saldoBolsillo(bolsillo, _gastos),
     ];
@@ -185,16 +186,42 @@ class _BolsillosScreenState extends State<BolsillosScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.base),
                     child: FinancePanel(
-                      child: FinanceMetricGroup(
-                        metrics: [
-                          FinanceMetric(
-                            label: 'Saldo en bolsillos',
-                            value: Formatos.moneda(total),
-                            color: total < 0 ? cs.negativo : null,
+                      color: cs.surfaceContainerLow,
+                      radius: AppRadius.xxl,
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpacing.md,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: AppSpacing.sm,
+                              children: [
+                                FinanceMetric(
+                                  label: 'Saldo en bolsillos',
+                                  value: Formatos.moneda(total),
+                                  emphasized: true,
+                                  color: total < 0 ? cs.negativo : null,
+                                ),
+                                Text(
+                                  _bolsillos.length == 1
+                                      ? '1 bolsillo'
+                                      : '${_bolsillos.length} bolsillos',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          FinanceMetric(
-                            label: 'Bolsillos',
-                            value: '${_bolsillos.length}',
+                          CircleAvatar(
+                            backgroundColor: cs.primaryContainer,
+                            foregroundColor: cs.onPrimaryContainer,
+                            child: const Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 21,
+                            ),
                           ),
                         ],
                       ),
@@ -244,18 +271,25 @@ class _BolsilloCard extends StatelessWidget {
         : saldo == 0
         ? 'Sin saldo'
         : 'Saldo disponible';
+
     return FinancePanel(
+      radius: AppRadius.lg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.md,
         children: [
           Row(
+            spacing: AppSpacing.sm,
             children: [
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                color: cs.primary,
-                size: 24,
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: cs.primaryContainer,
+                foregroundColor: cs.onPrimaryContainer,
+                child: const Icon(
+                  Icons.account_balance_wallet_outlined,
+                  size: 18,
+                ),
               ),
-              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   bolsillo.nombre,
@@ -263,7 +297,7 @@ class _BolsilloCard extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Gestionar bolsillo',
+                tooltip: 'Gestionar bolsillo ${bolsillo.nombre}',
                 onSelected: (value) =>
                     value == 'editar' ? onEditar() : onEliminar(),
                 itemBuilder: (_) => const [
@@ -273,12 +307,13 @@ class _BolsilloCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const Divider(height: 1),
           FinanceMetricGroup(
             metrics: [
               FinanceMetric(
                 label: estado,
                 value: Formatos.moneda(saldo),
+                emphasized: true,
                 color: saldo < 0 ? cs.negativo : null,
               ),
               FinanceMetric(

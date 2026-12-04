@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -163,4 +164,74 @@ void main() {
       findsNothing,
     );
   });
+  testWidgets(
+    'El registro quita los errores a medida que se corrigen los campos',
+    (tester) async {
+      await startApp(tester);
+      await open(tester, destination('Registrar'));
+      final save = find.text('Guardar gasto');
+      await open(tester, save);
+      expect(find.text('Escribe el monto.'), findsOneWidget);
+      expect(find.text('Escribe una descripción.'), findsOneWidget);
+
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), '28500');
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe el monto.'), findsNothing);
+      expect(find.text('Escribe una descripción.'), findsOneWidget);
+
+      await tester.enterText(fields.at(1), 'Compra ficticia');
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe una descripción.'), findsNothing);
+      await open(tester, save);
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString('gastos')!) as List<dynamic>;
+      expect(saved.single, containsPair('monto', 28500));
+      expect(saved.single, containsPair('titulo', 'Compra ficticia'));
+    },
+  );
+
+  testWidgets(
+    'Las ocho paletas anuncian selección y tienen objetivos táctiles de 48 dp',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await startApp(tester);
+
+        await open(tester, find.byTooltip('Abrir ajustes'));
+        await open(tester, find.text('Personalización'));
+        for (final palette in MonifyPalette.values) {
+          final option = find.bySemanticsLabel('Paleta ${palette.label}');
+          expect(option, findsOneWidget);
+          final size = tester.getSize(option);
+          expect(size.width, greaterThanOrEqualTo(48));
+          expect(size.height, greaterThanOrEqualTo(48));
+          expect(
+            tester
+                .getSemantics(option)
+                .getSemanticsData()
+                .flagsCollection
+                .isSelected,
+            palette == MonifyPalette.premium
+                ? Tristate.isTrue
+                : Tristate.isFalse,
+          );
+        }
+
+        final emerald = find.bySemanticsLabel('Paleta Emerald');
+        await tester.ensureVisible(emerald);
+        await open(tester, emerald.hitTestable());
+        expect(
+          tester
+              .getSemantics(emerald)
+              .getSemanticsData()
+              .flagsCollection
+              .isSelected,
+          Tristate.isTrue,
+        );
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 }
