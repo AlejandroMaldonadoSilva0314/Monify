@@ -52,6 +52,7 @@ void main() {
 
       expect((await SettingsService().cargar()).onboardingCompletado, isTrue);
       expect(find.byType(ListaGastosScreen), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Aún no hay movimientos'), 200);
       expect(find.text('Aún no hay movimientos'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -60,6 +61,7 @@ void main() {
 
       expect(initializationCount, 2);
       expect(onboarding, findsNothing);
+      await tester.scrollUntilVisible(find.text('Aún no hay movimientos'), 200);
       expect(find.text('Aún no hay movimientos'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

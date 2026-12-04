@@ -4,11 +4,13 @@ import '../../../core/monify_brand.dart';
 import '../../../core/widgets/monify_mark.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/palette_visuals.dart';
+import '../../../core/utils/formatos.dart';
+import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
 import '../logic/plata_para_hoy.dart';
 import '../logic/presupuesto_semanal.dart';
+import '../logic/saldo_bolsillo.dart';
 import '../logic/transaccion_filter.dart';
 import '../models/app_settings.dart';
 import '../models/categoria.dart';
@@ -52,6 +54,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   TransaccionFiltro _filtro = TransaccionFiltro.vacio;
   final _filter = TransaccionFilter();
   final _busquedaController = TextEditingController();
+  final _movimientosController = ScrollController();
   bool _mostrarBusqueda = false;
 
   @override
@@ -63,6 +66,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   @override
   void dispose() {
     _busquedaController.dispose();
+    _movimientosController.dispose();
     super.dispose();
   }
 
@@ -73,9 +77,13 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     return 'Buenas noches';
   }
 
+  List<Gasto> _movimientosVisibles() =>
+      _filter.aplicar(_gastos, _filtro).toList()
+        ..sort((a, b) => b.fecha.compareTo(a.fecha));
+
   void _aplicarFiltros() {
     setState(() {
-      _gastosFiltrados = _filter.aplicar(_gastos, _filtro);
+      _gastosFiltrados = _movimientosVisibles();
     });
   }
 
@@ -83,14 +91,14 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     _busquedaController.clear();
     setState(() {
       _filtro = TransaccionFiltro.vacio;
-      _gastosFiltrados = _gastos;
+      _gastosFiltrados = _movimientosVisibles();
       _mostrarBusqueda = false;
     });
   }
 
-  Future<void> _cargarGastos() async {
+  Future<void> _cargarGastos({bool mantenerVista = false}) async {
     setState(() {
-      _cargando = true;
+      _cargando = !mantenerVista;
       _error = null;
     });
     try {
@@ -109,7 +117,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
           _insightMensajes = InsightsCalculator(
             nombreCategoria: _nombreCategoria,
           ).calcular(_gastos).mensajes;
-          _gastosFiltrados = _filter.aplicar(_gastos, _filtro);
+          _gastosFiltrados = _movimientosVisibles();
           _cargando = false;
         });
       }
@@ -138,127 +146,153 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
 
   double get _saldo => _totalIngresos - _totalGastos;
 
-  double get _gastadoSemana =>
-      PresupuestoSemanal().gastadoEstaSemana(_gastos);
+  double get _gastadoSemana => PresupuestoSemanal().gastadoEstaSemana(_gastos);
 
-  double get _disponibleSemana =>
-      _presupuesto > 0 ? PresupuestoSemanal().disponible(presupuesto: _presupuesto, gastos: _gastos) : 0;
+  double get _disponibleSemana => _presupuesto > 0
+      ? PresupuestoSemanal().disponible(
+          presupuesto: _presupuesto,
+          gastos: _gastos,
+        )
+      : 0;
 
   double get _plataParaHoy => PlataParaHoy().calcular(
-        saldo: _saldo,
-        disponibleSemanal: _presupuesto > 0 ? _disponibleSemana : null,
-      );
+    saldo: _saldo,
+    disponibleSemanal: _presupuesto > 0 ? _disponibleSemana : null,
+  );
 
   Future<void> _actualizarPresupuesto(double monto) async {
     await widget.repository.guardarPresupuestoSemanal(monto);
-    setState(() => _presupuesto = monto);
+    if (mounted) setState(() => _presupuesto = monto);
   }
 
   String _nombreCategoria(String id) =>
       _categorias.where((c) => c.id == id).firstOrNull?.nombre ?? id;
 
-  void _navegarA(Widget screen) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => screen),
-    );
-    await _cargarGastos();
+  Future<void> _navegarA(Widget screen) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) await _cargarGastos(mantenerVista: true);
   }
+
+  Future<void> _abrirRegistro(TipoTransaccion tipo) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final guardado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => RegistroScreen(
+          onGuardar: widget.repository.agregarGasto,
+          bolsillos: _bolsillos,
+          categorias: _categorias,
+          tipoInicial: tipo,
+        ),
+      ),
+    );
+    if (!mounted || guardado != true) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Movimiento guardado')),
+    );
+    await _cargarGastos(mantenerVista: true);
+  }
+
+  void _abrirAjustes() => _navegarA(
+    AjustesScreen(
+      repository: widget.repository,
+      onSettingsChanged: (settings) => widget.onSettingsChanged?.call(settings),
+    ),
+  );
+
+  void _abrirBolsillos() =>
+      _navegarA(BolsillosScreen(repository: widget.repository));
+
+  void _abrirMetas() => _navegarA(MetasScreen(repository: widget.repository));
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 60,
         title: Row(
           children: [
             const MonifyMark(size: 34),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _saludoDelDia(),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.2,
-                    fontSize: 10,
-                  ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                MonifyBrand.name,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-                Text(
-                  MonifyBrand.name,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
         actions: [
           IconButton(
             icon: Icon(
-              _mostrarBusqueda ? Icons.search_off_rounded : Icons.search_rounded,
-              size: 22,
+              _mostrarBusqueda
+                  ? Icons.search_off_rounded
+                  : Icons.search_rounded,
             ),
             onPressed: () {
+              if (_movimientosController.hasClients) {
+                _movimientosController.jumpTo(0);
+              }
               setState(() {
                 _mostrarBusqueda = !_mostrarBusqueda;
                 if (!_mostrarBusqueda) {
                   _busquedaController.clear();
                   _filtro = _filtro.copyWith(limpiarBusqueda: true);
-                  _aplicarFiltros();
+                  _gastosFiltrados = _movimientosVisibles();
                 }
               });
             },
-            tooltip: 'Buscar',
+            tooltip: _mostrarBusqueda
+                ? 'Cerrar búsqueda'
+                : 'Buscar movimientos',
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _abrirAjustes,
+            tooltip: 'Abrir ajustes',
           ),
         ],
       ),
       body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navegarA(RegistroScreen(
-          onGuardar: widget.repository.agregarGasto,
-          bolsillos: _bolsillos,
-          categorias: _categorias,
-        )),
-        child: const Icon(Icons.add_rounded),
-      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: 0,
         onDestinationSelected: (index) {
           switch (index) {
             case 1:
-              _navegarA(EstadisticasScreen(repository: widget.repository));
+              _abrirBolsillos();
             case 2:
-              _navegarA(BolsillosScreen(repository: widget.repository));
+              _abrirRegistro(TipoTransaccion.gasto);
             case 3:
+              _abrirMetas();
+            case 4:
               _mostrarMenuMas();
           }
         },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined, size: 24),
-            selectedIcon: Icon(Icons.home_rounded, size: 24),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
             label: 'Inicio',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined, size: 24),
-            selectedIcon: Icon(Icons.bar_chart_rounded, size: 24),
-            label: 'Estadísticas',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined, size: 24),
-            selectedIcon: Icon(Icons.account_balance_wallet_rounded, size: 24),
+          const NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined),
             label: 'Bolsillos',
           ),
           NavigationDestination(
-            icon: Icon(Icons.apps_outlined, size: 24),
-            selectedIcon: Icon(Icons.apps_rounded, size: 24),
+            icon: Icon(Icons.add_circle_rounded, color: cs.primary, size: 30),
+            label: 'Registrar',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.flag_outlined),
+            label: 'Metas',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.grid_view_rounded),
             label: 'Más',
           ),
         ],
@@ -287,12 +321,12 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                 },
               ),
               _MenuTile(
-                icon: Icons.flag_rounded,
-                label: 'Metas de ahorro',
-                color: cs.ahorro,
+                icon: Icons.bar_chart_rounded,
+                label: 'Estadísticas',
+                color: cs.primary,
                 onTap: () {
                   Navigator.pop(ctx);
-                  _navegarA(MetasScreen(repository: widget.repository));
+                  _navegarA(EstadisticasScreen(repository: widget.repository));
                 },
               ),
               _MenuTile(
@@ -319,12 +353,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                 color: cs.onSurfaceVariant,
                 onTap: () {
                   Navigator.pop(ctx);
-                  _navegarA(AjustesScreen(
-                    repository: widget.repository,
-                    onSettingsChanged: (s) {
-                      widget.onSettingsChanged?.call(s);
-                    },
-                  ));
+                  _abrirAjustes();
                 },
               ),
               const SizedBox(height: 16),
@@ -336,222 +365,234 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   }
 
   Widget _buildBody() {
-    if (_cargando) {
-      return Center(
-        child: CircularProgressIndicator(
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      );
-    }
-
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline_rounded, size: 48,
-                color: Theme.of(context).colorScheme.error.withValues(alpha: 0.6)),
-            const SizedBox(height: 16),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _cargarGastos, child: const Text('Reintentar')),
-          ],
-        ),
-      );
-    }
-
-    if (_gastos.isEmpty) {
-      final cs = Theme.of(context).colorScheme;
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  gradient: PaletteVisuals.of(context).hero,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: cs.primary.withValues(alpha: 0.25),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: const Icon(Icons.receipt_long_outlined, size: 36, color: Colors.white),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Aún no hay movimientos',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Registra tu primer ingreso o gasto\npara controlar tus finanzas.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  height: 1.6,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 28),
-              FilledButton.icon(
-                onPressed: () => _navegarA(RegistroScreen(
-                  onGuardar: widget.repository.agregarGasto,
-                  bolsillos: _bolsillos,
-                  categorias: _categorias,
-                )),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Agregar movimiento'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final headerWidgets = <Widget>[
-      DashboardResumen(
-        ingresos: _totalIngresos,
-        gastos: _totalGastos,
-        saldo: _saldo,
-        plataParaHoy: _plataParaHoy,
-        presupuestoSemanal: _presupuesto,
-        gastadoSemana: _gastadoSemana,
-        disponibleSemana: _disponibleSemana,
-        onEditarPresupuesto: _actualizarPresupuesto,
-        insightMensajes: _insightMensajes,
-        onTapInsights: () => _navegarA(InsightsScreen(repository: widget.repository)),
-      ),
-    ];
-
-    if (_mostrarBusqueda) {
-      headerWidgets.add(_buildBarraBusqueda());
-    }
-
-    headerWidgets.add(_buildChipsFiltro());
-
-    if (_filtro.estaActivo) {
-      headerWidgets.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            children: [
-              Text(
-                '${_gastosFiltrados.length} resultado${_gastosFiltrados.length == 1 ? '' : 's'}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: _limpiarFiltros,
-                icon: const Icon(Icons.clear_all, size: 18),
-                label: const Text('Limpiar'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    if (_cargando) return const Center(child: CircularProgressIndicator());
 
     final cs = Theme.of(context).colorScheme;
-    headerWidgets.add(
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
-        child: Row(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'MOVIMIENTOS',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _filtro.estaActivo ? 'Resultados filtrados' : 'Todos los registros',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.1,
-                  ),
-                ),
-              ],
+    if (_error != null) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          FinanceEmptyState(
+            icon: Icons.error_outline,
+            title: _error!,
+            description: 'Vuelve a intentar cargar tus movimientos.',
+            action: FilledButton(
+              onPressed: _cargarGastos,
+              child: const Text('Reintentar'),
             ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [
-                  cs.primary.withValues(alpha: 0.18),
-                  cs.primary.withValues(alpha: 0.10),
-                ]),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                    color: cs.primary.withValues(alpha: 0.25)),
-              ),
-              child: Text(
-                '${_gastosFiltrados.length}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: cs.primary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+          ),
+        ],
+      );
+    }
 
-    return RefreshIndicator(
-      onRefresh: _cargarGastos,
-      color: Theme.of(context).colorScheme.primary,
-      child: ListView.builder(
-        padding: const EdgeInsets.only(top: 0, bottom: 80),
-        itemCount: _gastosFiltrados.length + headerWidgets.length,
-        itemBuilder: (context, index) {
-          if (index < headerWidgets.length) {
-            return headerWidgets[index];
-          }
-          final gasto = _gastosFiltrados[index - headerWidgets.length];
-          return GastoCard(
-            gasto: gasto,
-            categorias: _categorias,
-            onEliminar: () => _eliminarGasto(gasto.id),
-          );
-        },
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inset = constraints.maxWidth > 680
+            ? (constraints.maxWidth - 640) / 2
+            : AppSpacing.lg;
+        final header = <Widget>[
+          if (_mostrarBusqueda) ...[
+            _buildBarraBusqueda(),
+            const SizedBox(height: AppSpacing.base),
+          ],
+          if (!_mostrarBusqueda) ...[
+            FinanceHeading(
+              _saludoDelDia(),
+              detail: Formatos.fecha(DateTime.now()),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DashboardResumen(
+              ingresos: _totalIngresos,
+              gastos: _totalGastos,
+              saldo: _saldo,
+              plataParaHoy: _plataParaHoy,
+              presupuestoSemanal: _presupuesto,
+              gastadoSemana: _gastadoSemana,
+              disponibleSemana: _disponibleSemana,
+              diasRestantes: PlataParaHoy().diasRestantes,
+              onEditarPresupuesto: _actualizarPresupuesto,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            const FinanceHeading('Acciones rápidas'),
+            const SizedBox(height: AppSpacing.sm),
+            _accesosRapidos(),
+            const SizedBox(height: AppSpacing.lg),
+            if (_bolsillos.isNotEmpty) ...[
+              FinanceHeading(
+                'Tus bolsillos',
+                action: TextButton(
+                  onPressed: _abrirBolsillos,
+                  child: const Text('Ver todos'),
+                ),
+              ),
+              FinancePanel(
+                child: FinanceMetricGroup(
+                  metrics: [
+                    for (final bolsillo in _bolsillos.take(3))
+                      FinanceMetric(
+                        label: bolsillo.nombre,
+                        value: Formatos.moneda(
+                          saldoBolsillo(bolsillo, _gastos),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+          ],
+          FinanceHeading(
+            _mostrarBusqueda
+                ? 'Buscar en movimientos'
+                : 'Movimientos recientes',
+            detail: _filtro.estaActivo ? 'Resultados filtrados' : null,
+            action: _filtro.estaActivo
+                ? TextButton(
+                    onPressed: _limpiarFiltros,
+                    child: const Text('Limpiar'),
+                  )
+                : null,
+          ),
+          if (_gastos.isNotEmpty) _buildChipsFiltro(),
+          const SizedBox(height: AppSpacing.sm),
+          if (_gastosFiltrados.isEmpty)
+            FinanceEmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: _gastos.isEmpty
+                  ? 'Aún no hay movimientos'
+                  : 'No hay coincidencias',
+              description: _gastos.isEmpty
+                  ? 'Registra tu primer ingreso o gasto para ver tu actividad aquí.'
+                  : 'Ajusta los filtros para encontrar otros movimientos.',
+              action: _gastos.isEmpty
+                  ? FilledButton(
+                      onPressed: () => _abrirRegistro(TipoTransaccion.gasto),
+                      child: const Text('Agregar movimiento'),
+                    )
+                  : null,
+            ),
+        ];
+        return RefreshIndicator(
+          onRefresh: _cargarGastos,
+          child: ListView.builder(
+            controller: _movimientosController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              AppSpacing.sm,
+              inset,
+              AppSpacing.xxl,
+            ),
+            itemCount:
+                header.length +
+                _gastosFiltrados.length +
+                (_insightMensajes.isEmpty || _mostrarBusqueda ? 0 : 1),
+            itemBuilder: (context, index) {
+              if (index < header.length) return header[index];
+              final movimiento = index - header.length;
+              if (movimiento == _gastosFiltrados.length) {
+                return ListTile(
+                  leading: Icon(Icons.insights_outlined, color: cs.primary),
+                  title: const Text('Insights'),
+                  subtitle: Text(_insightMensajes.first),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () =>
+                      _navegarA(InsightsScreen(repository: widget.repository)),
+                );
+              }
+              final gasto = _gastosFiltrados[movimiento];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: GastoCard(
+                  gasto: gasto,
+                  categorias: _categorias,
+                  onEliminar: () => _eliminarGasto(gasto.id),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _accesosRapidos() {
+    final cs = Theme.of(context).colorScheme;
+    final actions = [
+      (
+        Icons.arrow_downward_rounded,
+        'Registrar gasto',
+        cs.negativo,
+        () => _abrirRegistro(TipoTransaccion.gasto),
       ),
+      (
+        Icons.arrow_upward_rounded,
+        'Registrar ingreso',
+        cs.positivo,
+        () => _abrirRegistro(TipoTransaccion.ingreso),
+      ),
+      (
+        Icons.account_balance_wallet_outlined,
+        'Bolsillos',
+        cs.primary,
+        _abrirBolsillos,
+      ),
+      (Icons.flag_outlined, 'Metas', cs.primary, _abrirMetas),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaledLabel = MediaQuery.textScalerOf(context).scale(14);
+        final columns = constraints.maxWidth >= scaledLabel * 29
+            ? 4
+            : constraints.maxWidth >= scaledLabel * 15
+            ? 2
+            : 1;
+        final width =
+            (constraints.maxWidth - (columns - 1) * AppSpacing.sm) / columns;
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final (icon, title, color, open) in actions)
+              SizedBox(
+                width: width,
+                child: OutlinedButton(
+                  onPressed: open,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.md,
+                    ),
+                    alignment: Alignment.centerLeft,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 19, color: color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: Text(title)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildBarraBusqueda() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: TextField(
         controller: _busquedaController,
+        autofocus: true,
         decoration: InputDecoration(
           hintText: 'Buscar por título...',
           prefixIcon: const Icon(Icons.search, size: 20),
           suffixIcon: _busquedaController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.close, size: 18),
+                  tooltip: 'Borrar búsqueda',
                   onPressed: () {
                     _busquedaController.clear();
                     _filtro = _filtro.copyWith(limpiarBusqueda: true);
@@ -560,7 +601,10 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
                 )
               : null,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 10,
+            horizontal: 16,
+          ),
         ),
         onChanged: (valor) {
           _filtro = valor.isEmpty
@@ -576,7 +620,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: Wrap(
         spacing: 8,
         runSpacing: 4,
@@ -608,9 +652,11 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
             selectedColor: colorScheme.primaryContainer,
           ),
           ChoiceChip(
-            label: Text(_filtro.categoriaId != null
-                ? _nombreCategoria(_filtro.categoriaId!)
-                : 'Categoría'),
+            label: Text(
+              _filtro.categoriaId != null
+                  ? _nombreCategoria(_filtro.categoriaId!)
+                  : 'Categoría',
+            ),
             selected: _filtro.categoriaId != null,
             onSelected: (_) => _mostrarSelectorCategoria(),
             avatar: _filtro.categoriaId != null
@@ -656,15 +702,18 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('Seleccionar categoría',
-                style: Theme.of(context).textTheme.titleMedium),
+            child: Text(
+              'Seleccionar categoría',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
           ..._categorias.map(
             (cat) => ListTile(
               leading: Icon(cat.icono, size: 20),
               title: Text(cat.nombre),
-              trailing:
-                  _filtro.categoriaId == cat.id ? const Icon(Icons.check) : null,
+              trailing: _filtro.categoriaId == cat.id
+                  ? const Icon(Icons.check)
+                  : null,
               onTap: () {
                 Navigator.pop(ctx);
                 _filtro = _filtro.copyWith(categoriaId: cat.id);
@@ -730,8 +779,13 @@ class _MenuTile extends StatelessWidget {
         child: Icon(icon, color: color, size: 20),
       ),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
-      trailing: Icon(Icons.chevron_right_rounded, size: 20,
-          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        size: 20,
+        color: Theme.of(
+          context,
+        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+      ),
       onTap: onTap,
     );
   }
