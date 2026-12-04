@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/monify_palette.dart';
 import 'core/monify_brand.dart';
+import 'features/gastos/data/almacen_local.dart';
 import 'features/gastos/data/gasto_repository_local.dart';
 import 'features/gastos/logic/notificacion_service.dart';
 import 'features/gastos/logic/settings_service.dart';
@@ -15,9 +16,39 @@ import 'features/gastos/widgets/appearance_scope.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificacionService().init();
-  final settings = await SettingsService().cargar();
-  runApp(MonifyApp(initialSettings: settings));
+  try {
+    final settings = await SettingsService().cargar();
+    await NotificacionService().init();
+    runApp(MonifyApp(initialSettings: settings));
+  } on RestauracionPendiente catch (error) {
+    runApp(
+      MaterialApp(
+        title: MonifyBrand.name,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(error.toString()),
+                    const SizedBox(height: AppSpacing.base),
+                    FilledButton(
+                      onPressed: main,
+                      child: const Text('Reintentar'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MonifyApp extends StatefulWidget {
@@ -83,6 +114,13 @@ class _MonifyAppState extends State<MonifyApp> {
     });
   }
 
+  void _aplicarRespaldo(AppSettings settings) {
+    setState(() {
+      _settings = settings;
+      _rebuildThemes();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -122,6 +160,7 @@ class _MonifyAppState extends State<MonifyApp> {
           ? ListaGastosScreen(
               repository: _repository,
               onSettingsChanged: _updateOtherSettings,
+              onBackupRestored: _aplicarRespaldo,
             )
           : OnboardingScreen(
               repository: _repository,

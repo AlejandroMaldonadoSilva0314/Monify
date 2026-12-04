@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/monify_brand.dart';
 import '../../../core/theme/app_design_system.dart';
+import '../../../core/utils/formatos.dart';
 import '../../../core/widgets/monify_mark.dart';
 import '../../../core/widgets/finance_components.dart';
 
+import '../data/almacen_local.dart';
 import '../data/gasto_repository.dart';
 import '../logic/backup_service.dart';
 import '../logic/notificacion_service.dart';
@@ -12,6 +14,7 @@ import '../logic/settings_service.dart';
 import '../models/app_settings.dart';
 import '../models/notificacion_config.dart';
 import '../widgets/appearance_scope.dart';
+import '../widgets/editar_presupuesto.dart';
 import 'acerca_de_screen.dart';
 import 'personalizacion_screen.dart';
 
@@ -20,10 +23,12 @@ class AjustesScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.onSettingsChanged,
+    this.onBackupRestored,
   });
 
   final GastoRepository repository;
   final void Function(AppSettings) onSettingsChanged;
+  final void Function(AppSettings)? onBackupRestored;
 
   @override
   State<AjustesScreen> createState() => _AjustesScreenState();
@@ -34,6 +39,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
   final _notifService = NotificacionService();
   AppSettings _settings = const AppSettings();
   bool _cargando = true;
+  bool _importando = false;
   int _espacioBytes = 0;
 
   @override
@@ -58,7 +64,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
   Future<void> _actualizar(AppSettings nueva) async {
     setState(() => _settings = nueva);
-    await _settingsService.guardar(nueva, incluirApariencia: false);
+    await _settingsService.guardar(
+      nueva,
+      incluirApariencia: false,
+      incluirPresupuesto: false,
+    );
     widget.onSettingsChanged(nueva);
   }
 
@@ -253,47 +263,30 @@ class _AjustesScreenState extends State<AjustesScreen> {
       title: const Text('Presupuesto semanal'),
       subtitle: Text(
         _settings.presupuestoSemanal > 0
-            ? '\$${_settings.presupuestoSemanal.toStringAsFixed(0)}'
+            ? Formatos.moneda(_settings.presupuestoSemanal)
             : 'Sin configurar',
       ),
       trailing: _chevron(cs),
       onTap: () async {
-        final controller = TextEditingController(
-          text: _settings.presupuestoSemanal > 0
-              ? _settings.presupuestoSemanal.toStringAsFixed(0)
-              : '',
+        final monto = await editarPresupuesto(
+          context,
+          _settings.presupuestoSemanal,
         );
-        final monto = await showDialog<double>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: const Text('Presupuesto semanal'),
-            content: TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                prefixText: '\$ ',
-                hintText: '0',
-              ),
-              autofocus: true,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final val = double.tryParse(controller.text) ?? 0;
-                  Navigator.pop(context, val);
-                },
-                child: const Text('Guardar'),
-              ),
-            ],
-          ),
-        );
-        if (monto != null) {
-          await _actualizar(_settings.copyWith(presupuestoSemanal: monto));
+        if (monto == null || !mounted) return;
+        try {
           await widget.repository.guardarPresupuestoSemanal(monto);
+          if (!mounted) return;
+          final nuevos = _settings.copyWith(presupuestoSemanal: monto);
+          setState(() => _settings = nuevos);
+          widget.onSettingsChanged(nuevos);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('No se pudo guardar el presupuesto.'),
+              ),
+            );
+          }
         }
       },
     );
@@ -470,35 +463,94 @@ class _AjustesScreenState extends State<AjustesScreen> {
       leading: _iconContainer(Icons.download_rounded, cs),
       title: const Text('Importar respaldo'),
       subtitle: const Text('Restaurar desde archivo JSON'),
-      onTap: () async {
-        final backup = BackupService(widget.repository);
-        try {
-          final datos = await backup.seleccionarArchivo();
-          if (datos == null) return;
-          final error = backup.validar(datos);
-          if (error != null && mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(error)));
-            return;
-          }
-          await backup.importar(datos);
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Respaldo importado')));
-            await _cargar();
-          }
-        } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('Error al importar: $e')));
-          }
-        }
-      },
+      onTap: _importando ? null : _importarRespaldo,
     );
   }
+
+  Future<void> _importarRespaldo() async {
+    setState(() => _importando = true);
+    try {
+      final backup = BackupService(widget.repository);
+      final datos = await backup.seleccionarArchivo();
+      if (datos == null || !mounted) return;
+      await backup.comprobar(datos);
+      if (!mounted) return;
+      if (!await _confirmarRespaldo()) return;
+      final anteriores = _settings;
+      final nuevos = await backup.importar(datos);
+      if (!mounted) return;
+      await _cargar();
+      if (!mounted) return;
+      widget.onBackupRestored?.call(_settings);
+      var mensaje = nuevos == 0
+          ? 'Respaldo comprobado. No hay registros nuevos.'
+          : 'Respaldo importado. Registros nuevos: $nuevos.';
+      if (anteriores.notificacionesActivas != _settings.notificacionesActivas ||
+          anteriores.horaRecordatorio != _settings.horaRecordatorio ||
+          anteriores.minutoRecordatorio != _settings.minutoRecordatorio) {
+        try {
+          await _notifService.sincronizar(
+            NotificacionConfig(
+              activado: _settings.notificacionesActivas,
+              hora: _settings.horaRecordatorio,
+              minuto: _settings.minutoRecordatorio,
+            ),
+          );
+        } catch (_) {
+          mensaje =
+              '$mensaje El recordatorio de Android se reintentará al abrir Monify.';
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mensaje)));
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is RestauracionPendiente
+                  ? error.toString()
+                  : 'No se pudo completar la restauración.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _importando = false);
+    }
+  }
+
+  Future<bool> _confirmarRespaldo() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Restaurar respaldo'),
+          content: const Text(
+            'Se agregarán los registros nuevos y se aplicarán el presupuesto '
+            'y las preferencias incluidos en el archivo. Los registros coincidentes se conservarán.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Restaurar'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Widget _tileEspacio(ColorScheme cs) {
     return ListTile(

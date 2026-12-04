@@ -5,12 +5,14 @@ import '../../../core/widgets/monify_mark.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
 import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../logic/insights_calculator.dart';
 import '../logic/plata_para_hoy.dart';
 import '../logic/presupuesto_semanal.dart';
 import '../logic/saldo_bolsillo.dart';
+import '../logic/settings_service.dart';
 import '../logic/transaccion_filter.dart';
 import '../models/app_settings.dart';
 import '../models/categoria.dart';
@@ -33,10 +35,12 @@ class ListaGastosScreen extends StatefulWidget {
     super.key,
     required this.repository,
     this.onSettingsChanged,
+    this.onBackupRestored,
   });
 
   final GastoRepository repository;
   final void Function(AppSettings)? onSettingsChanged;
+  final void Function(AppSettings)? onBackupRestored;
 
   @override
   State<ListaGastosScreen> createState() => _ListaGastosScreenState();
@@ -48,6 +52,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
   List<Bolsillo> _bolsillos = [];
   List<Categoria> _categorias = [];
   double _presupuesto = 0;
+  DiaSemana _inicioSemana = DiaSemana.lunes;
   List<String> _insightMensajes = [];
   bool _cargando = true;
   String? _error;
@@ -107,6 +112,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
         widget.repository.obtenerPresupuestoSemanal(),
         widget.repository.obtenerBolsillos(),
         widget.repository.obtenerCategorias(),
+        SettingsService().cargar(),
       ]);
       if (mounted) {
         setState(() {
@@ -114,7 +120,9 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
           _presupuesto = resultados[1] as double;
           _bolsillos = resultados[2] as List<Bolsillo>;
           _categorias = resultados[3] as List<Categoria>;
+          _inicioSemana = (resultados[4] as AppSettings).diaInicioSemana;
           _insightMensajes = InsightsCalculator(
+            inicio: _inicioSemana,
             nombreCategoria: _nombreCategoria,
           ).calcular(_gastos).mensajes;
           _gastosFiltrados = _movimientosVisibles();
@@ -136,33 +144,20 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     await _cargarGastos();
   }
 
-  double get _totalIngresos => _gastos
-      .where((g) => g.tipo == TipoTransaccion.ingreso)
-      .fold(0, (sum, g) => sum + g.monto);
-
-  double get _totalGastos => _gastos
-      .where((g) => g.tipo == TipoTransaccion.gasto)
-      .fold(0, (sum, g) => sum + g.monto);
-
-  double get _saldo => _totalIngresos - _totalGastos;
-
-  double get _gastadoSemana => PresupuestoSemanal().gastadoEstaSemana(_gastos);
-
-  double get _disponibleSemana => _presupuesto > 0
-      ? PresupuestoSemanal().disponible(
-          presupuesto: _presupuesto,
-          gastos: _gastos,
-        )
-      : 0;
-
-  double get _plataParaHoy => PlataParaHoy().calcular(
-    saldo: _saldo,
-    disponibleSemanal: _presupuesto > 0 ? _disponibleSemana : null,
-  );
+  double _total(TipoTransaccion tipo) =>
+      Montos.suma(_gastos.where((g) => g.tipo == tipo).map((g) => g.monto));
 
   Future<void> _actualizarPresupuesto(double monto) async {
-    await widget.repository.guardarPresupuestoSemanal(monto);
-    if (mounted) setState(() => _presupuesto = monto);
+    try {
+      await widget.repository.guardarPresupuestoSemanal(monto);
+      if (mounted) setState(() => _presupuesto = monto);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar el presupuesto.')),
+        );
+      }
+    }
   }
 
   String _nombreCategoria(String id) =>
@@ -198,6 +193,7 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
     AjustesScreen(
       repository: widget.repository,
       onSettingsChanged: (settings) => widget.onSettingsChanged?.call(settings),
+      onBackupRestored: widget.onBackupRestored,
     ),
   );
 
@@ -390,6 +386,24 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
         final inset = constraints.maxWidth > 680
             ? (constraints.maxWidth - 640) / 2
             : AppSpacing.lg;
+        final ahora = DateTime.now();
+        final calculoSemanal = PresupuestoSemanal(
+          ahora: ahora,
+          inicio: _inicioSemana,
+        );
+        final calculoHoy = PlataParaHoy(ahora: ahora, inicio: _inicioSemana);
+        final ingresos = _total(TipoTransaccion.ingreso);
+        final gastos = _total(TipoTransaccion.gasto);
+        final saldo = Montos.desdeCentavos(
+          Montos.centavos(ingresos) - Montos.centavos(gastos),
+        );
+        final gastadoSemana = calculoSemanal.gastadoEstaSemana(_gastos);
+        final disponibleSemana = _presupuesto > 0
+            ? PresupuestoSemanal.restante(
+                presupuesto: _presupuesto,
+                gastado: gastadoSemana,
+              )
+            : null;
         final header = <Widget>[
           if (_mostrarBusqueda) ...[
             _buildBarraBusqueda(),
@@ -418,14 +432,17 @@ class _ListaGastosScreenState extends State<ListaGastosScreen> {
               ),
             ),
             DashboardResumen(
-              ingresos: _totalIngresos,
-              gastos: _totalGastos,
-              saldo: _saldo,
-              plataParaHoy: _plataParaHoy,
+              ingresos: ingresos,
+              gastos: gastos,
+              saldo: saldo,
+              plataParaHoy: calculoHoy.calcular(
+                saldo: saldo,
+                disponibleSemanal: disponibleSemana,
+              ),
               presupuestoSemanal: _presupuesto,
-              gastadoSemana: _gastadoSemana,
-              disponibleSemana: _disponibleSemana,
-              diasRestantes: PlataParaHoy().diasRestantes,
+              gastadoSemana: gastadoSemana,
+              disponibleSemana: disponibleSemana ?? 0,
+              diasRestantes: calculoHoy.diasRestantes,
               onEditarPresupuesto: _actualizarPresupuesto,
             ),
             const SizedBox(height: AppSpacing.lg),

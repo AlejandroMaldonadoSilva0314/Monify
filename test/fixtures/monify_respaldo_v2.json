@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "fecha": "2026-12-03T16:00:00.000",
+  "gastos": [
+    {
+      "id": "demo-ingreso",
+      "titulo": "Ingreso de demostración",
+      "monto": 210000,
+      "categoria": "otros",
+      "fecha": "2026-12-03T09:00:00.000",
+      "tipo": "ingreso",
+      "bolsilloId": "demo-bolsillo"
+    },
+    {
+      "id": "demo-gasto",
+      "titulo": "Mercado de demostración",
+      "monto": 35000,
+      "categoria": "demo-categoria",
+      "fecha": "2026-12-03T12:00:00.000",
+      "tipo": "gasto"
+    }
+  ],
+  "bolsillos": [
+    {
+      "id": "demo-bolsillo",
+      "nombre": "Gastos diarios ficticios",
+      "saldoInicial": 10000.5
+    }
+  ],
+  "fiados": [
+    {
+      "id": "demo-fiado",
+      "nombre": "Cliente ficticio",
+      "monto": 25000,
+      "fecha": "2026-12-03T10:00:00.000",
+      "tipo": "porCobrar",
+      "nota": "Demostración",
+      "pagado": false
+    }
+  ],
+  "metas": [
+    {
+      "id": "demo-meta",
+      "nombre": "Viaje ficticio",
+      "montoObjetivo": 500000,
+      "montoActual": 12500.1,
+      "fechaCreacion": "2026-12-03T09:00:00.000",
+      "completada": false
+    }
+  ],
+  "categoriasPersonalizadas": [
+    {
+      "id": "demo-categoria",
+      "nombre": "Mercado del hogar",
+      "tipo": "gasto",
+      "iconoCodePoint": 58674,
+      "esPredeterminada": false
+    }
+  ],
+  "presupuestoSemanal": 140000,
+  "preferencias": {
+    "moneda": "COP",
+    "formatoFecha": "diaMesAnio",
+    "paleta": "aurora",
+    "apariencia": "oscuro",
+    "diaInicioSemana": "jueves",
+    "notificacionesActivas": false,
+    "horaRecordatorio": 19,
+    "minutoRecordatorio": 10
+  }
+}

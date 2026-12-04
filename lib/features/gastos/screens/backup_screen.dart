@@ -39,12 +39,7 @@ class _BackupScreenState extends State<BackupScreen> {
         return;
       }
 
-      final error = _backup.validar(datos);
-      if (error != null) {
-        if (mounted) _mostrarSnack(error);
-        if (mounted) setState(() => _procesando = false);
-        return;
-      }
+      await _backup.comprobar(datos);
 
       if (!mounted) return;
       final confirmar = await showDialog<bool>(
@@ -52,11 +47,17 @@ class _BackupScreenState extends State<BackupScreen> {
         builder: (ctx) => AlertDialog(
           title: const Text('Restaurar datos'),
           content: const Text(
-            'Esto agregará los datos del respaldo a tu información actual. ¿Continuar?',
+            'Se agregarán los registros nuevos y se aplicarán el presupuesto y las preferencias incluidos en el archivo.',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restaurar')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Restaurar'),
+            ),
           ],
         ),
       );
@@ -106,18 +107,28 @@ class _BackupScreenState extends State<BackupScreen> {
                           color: cs.primary.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.cloud_upload_outlined, size: 36, color: cs.primary),
+                        child: Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 36,
+                          color: cs.primary,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       const Text(
                         'Exportar datos',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Genera un archivo JSON con todas tus transacciones, bolsillos, fiados, metas y presupuesto.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       SizedBox(
@@ -147,18 +158,28 @@ class _BackupScreenState extends State<BackupScreen> {
                           color: cs.primary.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.cloud_download_outlined, size: 36, color: cs.primary),
+                        child: Icon(
+                          Icons.cloud_download_outlined,
+                          size: 36,
+                          color: cs.primary,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       const Text(
                         'Importar datos',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Selecciona un archivo de respaldo para restaurar tu información.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       SizedBox(

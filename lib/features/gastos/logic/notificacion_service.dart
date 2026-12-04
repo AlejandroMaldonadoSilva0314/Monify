@@ -1,13 +1,14 @@
 import 'dart:math';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/monify_brand.dart';
 
+import '../data/almacen_local.dart';
 import '../models/notificacion_config.dart';
+import 'settings_service.dart';
 
 class NotificacionService {
   static final NotificacionService _instance = NotificacionService._();
@@ -15,9 +16,6 @@ class NotificacionService {
   NotificacionService._();
 
   final _plugin = FlutterLocalNotificationsPlugin();
-  static const _kActivado = 'notif_activado';
-  static const _kHora = 'notif_hora';
-  static const _kMinuto = 'notif_minuto';
   static const _channelId = 'recordatorio_diario';
   static const _notifId = 0;
 
@@ -31,37 +29,51 @@ class NotificacionService {
   Future<void> init() async {
     tz.initializeTimeZones();
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const initSettings = InitializationSettings(android: androidSettings);
     await _plugin.initialize(settings: initSettings);
 
     final config = await cargarConfig();
-    if (config.activado) {
-      await programar(config);
-    }
+    final seConfiguraron = await AlmacenLocal.usar(
+      (prefs) => prefs.containsKey(AlmacenLocal.notifProgramada),
+    );
+    if (config.activado || seConfiguraron) await sincronizar(config);
   }
 
   Future<NotificacionConfig> cargarConfig() async {
-    final prefs = await SharedPreferences.getInstance();
+    final ajustes = await SettingsService().cargar();
     return NotificacionConfig(
-      activado: prefs.getBool(_kActivado) ?? false,
-      hora: prefs.getInt(_kHora) ?? 20,
-      minuto: prefs.getInt(_kMinuto) ?? 0,
+      activado: ajustes.notificacionesActivas,
+      hora: ajustes.horaRecordatorio,
+      minuto: ajustes.minutoRecordatorio,
     );
   }
 
   Future<void> guardarConfig(NotificacionConfig config) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kActivado, config.activado);
-    await prefs.setInt(_kHora, config.hora);
-    await prefs.setInt(_kMinuto, config.minuto);
-
-    if (config.activado) {
-      await programar(config);
-    } else {
-      await cancelar();
-    }
+    await AlmacenLocal.usar((prefs) async {
+      await AlmacenLocal.escribir(
+        prefs,
+        AlmacenLocal.notifProgramada,
+        config.activado,
+      );
+      await AlmacenLocal.escribir(
+        prefs,
+        AlmacenLocal.notifHoraProgramada,
+        config.hora,
+      );
+      await AlmacenLocal.escribir(
+        prefs,
+        AlmacenLocal.notifMinutoProgramada,
+        config.minuto,
+      );
+    });
+    await sincronizar(config);
   }
+
+  Future<void> sincronizar(NotificacionConfig config) =>
+      config.activado ? programar(config) : cancelar();
 
   Future<void> programar(NotificacionConfig config) async {
     final mensaje = _mensajes[Random().nextInt(_mensajes.length)];

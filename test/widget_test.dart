@@ -20,7 +20,7 @@ void main() {
       final messenger = tester.binding.defaultBinaryMessenger;
       var initializationCount = 0;
       messenger.setMockMethodCallHandler(notifications, (call) async {
-        expect(call.method, 'initialize');
+        expectSync(call.method, 'initialize');
         initializationCount++;
         return true;
       });
