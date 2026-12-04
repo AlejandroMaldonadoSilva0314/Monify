@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme/app_theme.dart';
@@ -112,7 +113,10 @@ class _MonifyAppState extends State<MonifyApp> {
         mode: _settings.tema,
         selectPalette: _selectPalette,
         selectMode: _selectMode,
-        child: child!,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.systemBars(Theme.of(context).brightness),
+          child: child!,
+        ),
       ),
       home: _settings.onboardingCompletado
           ? ListaGastosScreen(

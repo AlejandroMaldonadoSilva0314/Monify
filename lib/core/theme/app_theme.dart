@@ -15,6 +15,20 @@ class AppTheme {
   static ThemeData dark([MonifyPalette palette = MonifyPalette.premium]) =>
       _build(Brightness.dark, palette);
 
+  static SystemUiOverlayStyle systemBars(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    return (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+        .copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: isDark
+              ? Brightness.light
+              : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        );
+  }
+
   static ThemeData _build(Brightness brightness, MonifyPalette palette) {
     final isDark = brightness == Brightness.dark;
     final colorScheme = palette == MonifyPalette.premium
@@ -38,14 +52,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
-        systemOverlayStyle: isDark
-            ? SystemUiOverlayStyle.light.copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: colorScheme.surface,
-              )
-            : SystemUiOverlayStyle.dark.copyWith(
-                statusBarColor: Colors.transparent,
-              ),
+        systemOverlayStyle: systemBars(brightness),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.w700,
           fontSize: 20,
