@@ -1,3 +1,5 @@
+import '../../../core/theme/monify_palette.dart';
+
 enum TemaApp { claro, oscuro, sistema }
 
 enum FormatoFecha { diaMesAnio, mesAnioDia, anioMesDia }
@@ -8,6 +10,7 @@ class AppSettings {
   final String moneda;
   final FormatoFecha formatoFecha;
   final TemaApp tema;
+  final MonifyPalette paleta;
   final double presupuestoSemanal;
   final DiaSemana diaInicioSemana;
   final bool notificacionesActivas;
@@ -19,6 +22,7 @@ class AppSettings {
     this.moneda = 'COP',
     this.formatoFecha = FormatoFecha.diaMesAnio,
     this.tema = TemaApp.sistema,
+    this.paleta = MonifyPalette.premium,
     this.presupuestoSemanal = 0,
     this.diaInicioSemana = DiaSemana.lunes,
     this.notificacionesActivas = false,
@@ -31,6 +35,7 @@ class AppSettings {
     String? moneda,
     FormatoFecha? formatoFecha,
     TemaApp? tema,
+    MonifyPalette? paleta,
     double? presupuestoSemanal,
     DiaSemana? diaInicioSemana,
     bool? notificacionesActivas,
@@ -42,9 +47,11 @@ class AppSettings {
       moneda: moneda ?? this.moneda,
       formatoFecha: formatoFecha ?? this.formatoFecha,
       tema: tema ?? this.tema,
+      paleta: paleta ?? this.paleta,
       presupuestoSemanal: presupuestoSemanal ?? this.presupuestoSemanal,
       diaInicioSemana: diaInicioSemana ?? this.diaInicioSemana,
-      notificacionesActivas: notificacionesActivas ?? this.notificacionesActivas,
+      notificacionesActivas:
+          notificacionesActivas ?? this.notificacionesActivas,
       horaRecordatorio: horaRecordatorio ?? this.horaRecordatorio,
       minutoRecordatorio: minutoRecordatorio ?? this.minutoRecordatorio,
       onboardingCompletado: onboardingCompletado ?? this.onboardingCompletado,

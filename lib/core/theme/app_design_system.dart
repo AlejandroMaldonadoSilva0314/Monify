@@ -8,35 +8,40 @@ class AppColors {
   AppColors._();
 
   // Base (deep purple-black)
-  static const Color base900 = Color(0xFF0F0B1D);
-  static const Color base800 = Color(0xFF171229);
-  static const Color base700 = Color(0xFF201538);
+  static const Color base900 = Color(0xFF14111F);
+  static const Color base800 = Color(0xFF1A1628);
+  static const Color base700 = Color(0xFF211B31);
+
+  static const Color lightBackground = Color(0xFFF8F7FC);
 
   // Primary / Secondary
-  static const Color primary    = Color(0xFF7B2FF7);
-  static const Color primaryLight = Color(0xFFA855F7);
+  static const Color primary = Color(0xFF7654E8);
+  static const Color primaryLight = Color(0xFF8B70EE);
 
   // Accents
-  static const Color accent1 = Color(0xFFC084FC);
+  static const Color accent1 = Color(0xFFA78BFA);
   static const Color accent2 = Color(0xFFE9D5FF);
 
   // Surfaces
-  static const Color surface100 = Color(0xFF1B1630);
-  static const Color surface200 = Color(0xFF241B3E);
-  static const Color surface300 = Color(0xFF2D2250);
+  static const Color surface100 = Color(0xFF201B2E);
+  static const Color surface200 = Color(0xFF282239);
+  static const Color surface300 = Color(0xFF312942);
 
   // Text
-  static const Color textPrimary   = Color(0xFFFFFFFF);
+  static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFD1D5DB);
-  static const Color textTertiary  = Color(0xFF9CA3AF);
+  static const Color textTertiary = Color(0xFF9CA3AF);
 
   // Semantic
-  static const Color success  = Color(0xFF22C55E);
-  static const Color error    = Color(0xFFEF4444);
-  static const Color warning  = Color(0xFFF59E0B);
+  static const Color success = Color(0xFF34D399);
+  static const Color incomeLight = Color(0xFF087B56);
+  static const Color expense = Color(0xFFFB7185);
+  static const Color expenseLight = Color(0xFFB42342);
+  static const Color error = Color(0xFFEF4444);
+  static const Color warning = Color(0xFFF59E0B);
 
   // Borders / Dividers
-  static const Color outlineDim    = Color(0x1AFFFFFF); // white 10 %
+  static const Color outlineDim = Color(0x1AFFFFFF); // white 10 %
   static const Color outlineMedium = Color(0x33FFFFFF); // white 20 %
 }
 
@@ -48,20 +53,19 @@ class AppGradients {
   static const LinearGradient hero = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF5B18D4), Color(0xFF8B35F7), Color(0xFFC084FC)],
-    stops: [0.0, 0.55, 1.0],
+    colors: [Color(0xFF5339BA), Color(0xFF6247CA)],
   );
 
   static const LinearGradient primary = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF7B2FF7), Color(0xFFA855F7)],
+    colors: [Color(0xFF5339BA), AppColors.primary],
   );
 
   static const LinearGradient card = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1B1630), Color(0xFF241B3E)],
+    colors: [AppColors.surface100, AppColors.surface200],
   );
 
   static const LinearGradient success = LinearGradient(
@@ -73,14 +77,14 @@ class AppGradients {
   static const LinearGradient surface = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF201538), Color(0xFF0F0B1D)],
+    colors: [AppColors.base700, AppColors.base900],
   );
 
   // Shimmer para loading states
   static const LinearGradient shimmer = LinearGradient(
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
-    colors: [Color(0xFF241B3E), Color(0xFF2D2250), Color(0xFF241B3E)],
+    colors: [AppColors.surface200, AppColors.surface300, AppColors.surface200],
   );
 
   // Bolsillos — Emerald (inspirado en Nequi)
@@ -118,13 +122,13 @@ class AppGradients {
 class AppSpacing {
   AppSpacing._();
 
-  static const double xs   = 4.0;
-  static const double sm   = 8.0;
-  static const double md   = 12.0;
+  static const double xs = 4.0;
+  static const double sm = 8.0;
+  static const double md = 12.0;
   static const double base = 16.0;
-  static const double lg   = 20.0;
-  static const double xl   = 24.0;
-  static const double xxl  = 32.0;
+  static const double lg = 20.0;
+  static const double xl = 24.0;
+  static const double xxl = 32.0;
   static const double xxxl = 48.0;
 }
 
@@ -133,12 +137,12 @@ class AppSpacing {
 class AppRadius {
   AppRadius._();
 
-  static const double xs   = 4.0;
-  static const double sm   = 8.0;
-  static const double md   = 12.0;
-  static const double lg   = 16.0;
-  static const double xl   = 20.0;
-  static const double xxl  = 24.0;
+  static const double xs = 4.0;
+  static const double sm = 8.0;
+  static const double md = 12.0;
+  static const double lg = 16.0;
+  static const double xl = 20.0;
+  static const double xxl = 24.0;
   static const double xxxl = 32.0;
   static const double pill = 100.0;
 }
@@ -158,8 +162,8 @@ class AppShadows {
 
   static List<BoxShadow> get hero => [
     BoxShadow(
-      color: AppColors.primary.withValues(alpha: 0.35),
-      blurRadius: 32,
+      color: AppColors.primary.withValues(alpha: 0.17),
+      blurRadius: 24,
       offset: const Offset(0, 12),
     ),
     BoxShadow(
@@ -171,7 +175,7 @@ class AppShadows {
 
   static List<BoxShadow> get fab => [
     BoxShadow(
-      color: AppColors.primary.withValues(alpha: 0.45),
+      color: AppColors.primary.withValues(alpha: 0.25),
       blurRadius: 20,
       offset: const Offset(0, 6),
     ),
@@ -199,9 +203,9 @@ class AppShadows {
 class AppAnimations {
   AppAnimations._();
 
-  static const Duration fast   = Duration(milliseconds: 150);
+  static const Duration fast = Duration(milliseconds: 150);
   static const Duration medium = Duration(milliseconds: 250);
-  static const Duration slow   = Duration(milliseconds: 400);
+  static const Duration slow = Duration(milliseconds: 400);
 }
 
 // ── APP TYPOGRAPHY ────────────────────────────────────────────────────────────

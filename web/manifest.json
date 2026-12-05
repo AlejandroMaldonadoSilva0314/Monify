@@ -1,11 +1,11 @@
 {
-    "name": "lab_gastos",
-    "short_name": "lab_gastos",
+    "name": "Monify",
+    "short_name": "Monify",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Monify. Tu dinero, bajo control.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

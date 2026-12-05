@@ -17,7 +17,7 @@ class Categoria {
     this.esPredeterminada = false,
   });
 
-  IconData get icono => IconData(iconoCodePoint, fontFamily: 'MaterialIcons');
+  IconData get icono => _iconosPorCodigo[iconoCodePoint] ?? _iconoGenerico;
 
   Categoria copyWith({
     String? nombre,
@@ -104,26 +104,33 @@ class Categoria {
     ),
   ];
 
+  static const _iconoGenerico = IconData(0xe148, fontFamily: 'MaterialIcons');
+
+  // Estos códigos ya se guardan en las categorías personalizadas.
   static const iconosDisponibles = [
-    0xe532, // restaurant
-    0xe1d5, // directions_bus
-    0xef6b, // receipt_long
-    0xe404, // movie
-    0xe399, // local_hospital
-    0xe559, // school
-    0xe148, // category
-    0xe59c, // shopping_cart
-    0xe88a, // home
-    0xe84f, // flight
-    0xe263, // fitness_center
-    0xea65, // pets
-    0xe8cc, // phone_android
-    0xe86c, // favorite
-    0xe2bd, // local_cafe
-    0xe54e, // work
-    0xe87d, // card_giftcard
-    0xef63, // savings
-    0xe227, // attach_money
-    0xe8e8, // star
+    IconData(0xe532, fontFamily: 'MaterialIcons'),
+    IconData(0xe1d5, fontFamily: 'MaterialIcons'),
+    IconData(0xef6b, fontFamily: 'MaterialIcons'),
+    IconData(0xe404, fontFamily: 'MaterialIcons'),
+    IconData(0xe399, fontFamily: 'MaterialIcons'),
+    IconData(0xe559, fontFamily: 'MaterialIcons'),
+    _iconoGenerico,
+    IconData(0xe59c, fontFamily: 'MaterialIcons'),
+    IconData(0xe88a, fontFamily: 'MaterialIcons'),
+    IconData(0xe84f, fontFamily: 'MaterialIcons'),
+    IconData(0xe263, fontFamily: 'MaterialIcons'),
+    IconData(0xea65, fontFamily: 'MaterialIcons'),
+    IconData(0xe8cc, fontFamily: 'MaterialIcons'),
+    IconData(0xe86c, fontFamily: 'MaterialIcons'),
+    IconData(0xe2bd, fontFamily: 'MaterialIcons'),
+    IconData(0xe54e, fontFamily: 'MaterialIcons'),
+    IconData(0xe87d, fontFamily: 'MaterialIcons'),
+    IconData(0xef63, fontFamily: 'MaterialIcons'),
+    IconData(0xe227, fontFamily: 'MaterialIcons'),
+    IconData(0xe8e8, fontFamily: 'MaterialIcons'),
   ];
+
+  static final _iconosPorCodigo = {
+    for (final icono in iconosDisponibles) icono.codePoint: icono,
+  };
 }

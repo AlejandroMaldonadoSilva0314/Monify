@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "fecha": "2026-12-03T16:00:00.000",
+  "gastos": [
+    {
+      "id": "demo-v1",
+      "titulo": "Mercado anterior ficticio",
+      "monto": 24500,
+      "categoria": "comida",
+      "fecha": "2026-12-03T15:00:00.000"
+    }
+  ],
+  "bolsillos": [],
+  "fiados": [],
+  "metas": [],
+  "presupuestoSemanal": 90000
+}

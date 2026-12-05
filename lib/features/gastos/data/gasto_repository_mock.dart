@@ -56,16 +56,24 @@ class GastoRepositoryMock implements GastoRepository {
   @override
   Future<List<Gasto>> obtenerGastos() async {
     await Future.delayed(_latencia);
-    return _db
-        .map((map) => Gasto.fromMap(map['id'] as String, map))
-        .toList();
+    return _db.map((map) => Gasto.fromMap(map['id'] as String, map)).toList();
   }
 
   @override
   Future<void> agregarGasto(Gasto gasto) async {
     await Future.delayed(_latencia);
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
-    _db.add({'id': id, ...gasto.toMap()});
+    if (_db.any((fila) => fila['id'] == gasto.id)) {
+      throw StateError('El identificador ya existe.');
+    }
+    _db.add({'id': gasto.id, ...gasto.toMap()});
+  }
+
+  @override
+  Future<void> actualizarGasto(Gasto gasto) async {
+    await Future.delayed(_latencia);
+    final indice = _db.indexWhere((fila) => fila['id'] == gasto.id);
+    if (indice < 0) throw StateError('El movimiento ya no existe.');
+    _db[indice] = {'id': gasto.id, ...gasto.toMap()};
   }
 
   @override
@@ -142,8 +150,10 @@ class GastoRepositoryMock implements GastoRepository {
   final List<Categoria> _customCategorias = [];
 
   @override
-  Future<List<Categoria>> obtenerCategorias() async =>
-      [...Categoria.predeterminadas, ..._customCategorias];
+  Future<List<Categoria>> obtenerCategorias() async => [
+    ...Categoria.predeterminadas,
+    ..._customCategorias,
+  ];
 
   @override
   Future<void> agregarCategoria(Categoria categoria) async =>

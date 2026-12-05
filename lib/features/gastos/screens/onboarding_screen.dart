@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+import '../../../core/monify_brand.dart';
+import '../../../core/widgets/monify_mark.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
 import '../data/gasto_repository.dart';
 import '../logic/settings_service.dart';
+import '../logic/plata_para_hoy.dart';
+import '../logic/presupuesto_semanal.dart';
 import '../models/app_settings.dart';
 import '../models/bolsillo.dart';
 import '../models/categoria.dart';
@@ -37,7 +43,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool _txRegistrada = false;
 
-  double _presupuestoFinal = 0;
+  double? _presupuestoFinal;
+  double? _estimadoDiario;
+  String? _errorPresupuesto;
+  String? _errorBolsillo;
+  String? _errorTransaccion;
   String? _bolsilloNombre;
   String? _txTitulo;
   double? _txMonto;
@@ -67,62 +77,104 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _completarOnboarding() async {
+    final presupuesto = _presupuestoFinal;
+    if (presupuesto != null) {
+      await widget.repository.guardarPresupuestoSemanal(presupuesto);
+    }
     final settings = (await _settingsService.cargar()).copyWith(
       onboardingCompletado: true,
-      presupuestoSemanal: _presupuestoFinal,
     );
-    await _settingsService.guardar(settings);
-    if (_presupuestoFinal > 0) {
-      await widget.repository.guardarPresupuestoSemanal(_presupuestoFinal);
-    }
-    widget.onCompleted(settings);
+    await _settingsService.guardar(
+      settings,
+      incluirApariencia: false,
+      incluirPresupuesto: false,
+    );
+    if (mounted) widget.onCompleted(settings);
   }
 
-  Future<void> _guardarPresupuesto() async {
-    final monto = double.tryParse(
-          _presupuestoController.text.replaceAll(',', '.'),
-        ) ??
-        0;
-    _presupuestoFinal = monto;
+  void _guardarPresupuesto() {
+    final texto = _presupuestoController.text.trim();
+    final error = Montos.validar(texto, admiteVacio: true, admiteCero: true);
+    setState(() => _errorPresupuesto = error);
+    if (error != null) return;
+    _presupuestoFinal = Montos.interpretar(texto);
     _siguiente();
   }
 
   Future<void> _guardarBolsillo() async {
     final nombre = _bolsilloNombreController.text.trim();
-    if (nombre.isNotEmpty) {
-      final saldo = double.tryParse(
-            _bolsilloMontoController.text.replaceAll(',', '.'),
-          ) ??
-          0;
-      await widget.repository.agregarBolsillo(Bolsillo(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        nombre: nombre,
-        saldoInicial: saldo,
-      ));
+    final texto = _bolsilloMontoController.text.trim();
+    if (nombre.isNotEmpty || texto.isNotEmpty) {
+      final error = Montos.validar(
+        texto,
+        admiteVacio: true,
+        admiteCero: true,
+        admiteNegativo: true,
+      );
+      setState(
+        () => _errorBolsillo =
+            error ??
+            (nombre.isEmpty ? 'Escribe el nombre del bolsillo.' : null),
+      );
+      if (_errorBolsillo != null) return;
+      await widget.repository.agregarBolsillo(
+        Bolsillo(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          nombre: nombre,
+          saldoInicial: Montos.interpretar(texto, admiteNegativo: true) ?? 0,
+        ),
+      );
       _bolsilloNombre = nombre;
     }
-    _siguiente();
+    if (mounted) _siguiente();
   }
 
   Future<void> _guardarTransaccion() async {
     final titulo = _txTituloController.text.trim();
-    final monto = double.tryParse(
-          _txMontoController.text.replaceAll(',', '.'),
-        ) ??
-        0;
-    if (titulo.isNotEmpty && monto > 0) {
-      await widget.repository.agregarGasto(Gasto(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        titulo: titulo,
-        monto: monto,
-        categoriaId: _txCategoriaId,
-        fecha: DateTime.now(),
-      ));
+    final texto = _txMontoController.text.trim();
+    if (titulo.isNotEmpty || texto.isNotEmpty) {
+      final error = Montos.validar(texto);
+      setState(
+        () => _errorTransaccion =
+            error ?? (titulo.isEmpty ? 'Escribe una descripción.' : null),
+      );
+      if (_errorTransaccion != null) return;
+      final monto = Montos.interpretar(texto)!;
+      await widget.repository.agregarGasto(
+        Gasto(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          titulo: titulo,
+          monto: monto,
+          categoriaId: _txCategoriaId,
+          fecha: DateTime.now(),
+        ),
+      );
       _txTitulo = titulo;
       _txMonto = monto;
-      setState(() => _txRegistrada = true);
+      _txRegistrada = true;
     }
-    _siguiente();
+
+    final settings = await _settingsService.cargar();
+    final presupuesto = _presupuestoFinal ?? settings.presupuestoSemanal;
+    if (presupuesto > 0) {
+      final movimientos = await widget.repository.obtenerGastos();
+      final ahora = DateTime.now();
+      final inicio = settings.diaInicioSemana;
+      final saldo = Montos.suma(
+        movimientos.map(
+          (g) => g.tipo == TipoTransaccion.ingreso ? g.monto : -g.monto,
+        ),
+      );
+      final restante = PresupuestoSemanal(
+        ahora: ahora,
+        inicio: inicio,
+      ).disponible(presupuesto: presupuesto, gastos: movimientos);
+      _estimadoDiario = PlataParaHoy(
+        ahora: ahora,
+        inicio: inicio,
+      ).calcular(saldo: saldo, disponibleSemanal: restante);
+    }
+    if (mounted) setState(_siguiente);
   }
 
   @override
@@ -135,14 +187,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.base,
+                AppSpacing.sm,
+                0,
+              ),
               child: Row(
                 children: [
                   Expanded(child: _buildIndicador(cs)),
                   TextButton(
                     onPressed: _omitir,
-                    child: Text('Omitir',
-                        style: TextStyle(color: cs.onSurfaceVariant)),
+                    child: Text(
+                      'Omitir',
+                      style: TextStyle(color: cs.onSurfaceVariant),
+                    ),
                   ),
                 ],
               ),
@@ -168,30 +227,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildIndicador(ColorScheme cs) {
-    return Row(
-      children: List.generate(5, (i) {
-        return Expanded(
-          child: Container(
-            height: 3,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: i <= _paginaActual
-                  ? cs.primary
-                  : cs.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(2),
-            ),
+    final progress = 'Paso ${_paginaActual + 1} de 5';
+    return Semantics(
+      liveRegion: true,
+      label: progress,
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.sm,
+        children: [
+          Text(progress, style: Theme.of(context).textTheme.labelLarge),
+          Row(
+            spacing: AppSpacing.xs,
+            children: [
+              for (var i = 0; i < 5; i++)
+                Expanded(
+                  child: Container(
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i <= _paginaActual
+                          ? cs.primary
+                          : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        );
-      }),
+        ],
+      ),
     );
   }
 
   Widget _paso1Bienvenida(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.savings_rounded,
-      titulo: 'Bienvenido a TuAhorro',
+      icono: const MonifyMark(size: 96),
+      titulo: 'Bienvenido a ${MonifyBrand.name}',
       descripcion:
-          'Tu app de finanzas personales.\n\n'
+          '${MonifyBrand.tagline}\n\n'
           '"Plata para Hoy" te muestra cuánto puedes gastar hoy '
           'basado en tu presupuesto semanal y lo que ya gastaste. '
           'Así siempre sabes si vas bien o te estás pasando.',
@@ -203,7 +276,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso2Presupuesto(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.account_balance_wallet_rounded,
+      icono: _iconoPaso(Icons.account_balance_wallet_rounded, cs),
       titulo: 'Tu presupuesto semanal',
       descripcion:
           '¿Cuánto quieres gastar por semana?\n'
@@ -213,8 +286,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: TextField(
           controller: _presupuestoController,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 32,
@@ -222,8 +294,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             color: cs.primary,
             letterSpacing: -0.5,
           ),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             prefixText: '\$ ',
+            errorText: _errorPresupuesto,
             hintText: '150000',
           ),
         ),
@@ -235,7 +308,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso3Bolsillo(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.wallet_rounded,
+      icono: _iconoPaso(Icons.wallet_rounded, cs),
       titulo: 'Crea un bolsillo',
       descripcion:
           'Los bolsillos separan tu plata por propósito.\n'
@@ -257,10 +330,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _bolsilloMontoController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
-              decoration: const InputDecoration(
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
                 prefixText: '\$ ',
+                errorText: _errorBolsillo,
                 labelText: 'Saldo inicial (opcional)',
                 hintText: '0',
               ),
@@ -275,7 +350,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso4Transaccion(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.receipt_long_rounded,
+      icono: _iconoPaso(Icons.receipt_long_rounded, cs),
       titulo: 'Registra tu primer gasto',
       descripcion: '¿En qué gastaste hoy?',
       cs: cs,
@@ -294,10 +369,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _txMontoController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
-              decoration: const InputDecoration(
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
                 prefixText: '\$ ',
+                errorText: _errorTransaccion,
                 labelText: 'Monto',
                 hintText: '12000',
               ),
@@ -305,14 +382,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _txCategoriaId,
-              decoration: const InputDecoration(
-                labelText: 'Categoría',
-              ),
+              decoration: const InputDecoration(labelText: 'Categoría'),
               items: Categoria.predeterminadas
-                  .map((c) => DropdownMenuItem(
-                        value: c.id,
-                        child: Text(c.nombre),
-                      ))
+                  .map(
+                    (c) => DropdownMenuItem(value: c.id, child: Text(c.nombre)),
+                  )
                   .toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _txCategoriaId = v);
@@ -328,7 +402,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _paso5Resumen(ColorScheme cs) {
     return _pasoBase(
-      icono: Icons.check_circle_rounded,
+      icono: _iconoPaso(Icons.check_circle_rounded, cs),
       titulo: '¡Todo listo!',
       descripcion: 'Tu app está configurada.',
       cs: cs,
@@ -345,18 +419,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_presupuestoFinal > 0)
+              if ((_presupuestoFinal ?? 0) > 0)
                 _resumenItem(
                   Icons.account_balance_wallet_rounded,
                   'Presupuesto semanal',
-                  '\$${_presupuestoFinal.toStringAsFixed(0)}',
+                  Formatos.moneda(_presupuestoFinal!),
                   cs,
                 ),
-              if (_presupuestoFinal > 0)
+              if (_estimadoDiario != null)
                 _resumenItem(
                   Icons.today_rounded,
                   'Plata para Hoy',
-                  '\$${(_presupuestoFinal / 7).toStringAsFixed(0)}',
+                  Formatos.moneda(_estimadoDiario!),
                   cs,
                 ),
               if (_bolsilloNombre != null)
@@ -370,14 +444,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _resumenItem(
                   Icons.receipt_long_rounded,
                   'Primer gasto',
-                  '$_txTitulo - \$${_txMonto?.toStringAsFixed(0) ?? '0'}',
+                  '$_txTitulo · ${Formatos.moneda(_txMonto!)}',
                   cs,
                 ),
-              if (_presupuestoFinal == 0 &&
+              if ((_presupuestoFinal ?? 0) == 0 &&
+                  _estimadoDiario == null &&
                   _bolsilloNombre == null &&
                   !_txRegistrada)
-                Text('Puedes configurar todo desde Ajustes.',
-                    style: TextStyle(color: cs.onSurfaceVariant)),
+                Text(
+                  'Puedes configurar todo desde Ajustes.',
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
             ],
           ),
         ),
@@ -387,7 +464,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _resumenItem(IconData icono, String label, String valor, ColorScheme cs) {
+  Widget _resumenItem(
+    IconData icono,
+    String label,
+    String valor,
+    ColorScheme cs,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -405,10 +487,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-                Text(valor,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+                Text(
+                  valor,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -417,8 +506,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  Widget _iconoPaso(IconData icono, ColorScheme cs) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+      ),
+      child: Icon(icono, size: 48, color: cs.onPrimaryContainer),
+    );
+  }
+
   Widget _pasoBase({
-    required IconData icono,
+    required Widget icono,
     required String titulo,
     required String descripcion,
     required ColorScheme cs,
@@ -426,53 +526,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required VoidCallback onBoton,
     Widget? contenidoExtra,
   }) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          const Spacer(flex: 1),
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icono, size: 56, color: cs.primary),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            titulo,
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: cs.onSurface,
-              letterSpacing: -0.5,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            descripcion,
-            style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant, height: 1.5),
-            textAlign: TextAlign.center,
-          ),
-          if (contenidoExtra != null) ...[
-            const SizedBox(height: 28),
-            contenidoExtra,
-          ],
-          const Spacer(flex: 2),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: onBoton,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+    final textTheme = Theme.of(context).textTheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 2 * AppSpacing.xl).clamp(
+                0.0,
+                double.infinity,
               ),
-              child: Text(boton, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xl),
+                  child: Column(
+                    children: [
+                      icono,
+                      const SizedBox(height: AppSpacing.xxl),
+                      Text(
+                        titulo,
+                        style: textTheme.displayMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        descripcion,
+                        style: textTheme.bodyLarge?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (contenidoExtra != null) ...[
+                        const SizedBox(height: AppSpacing.xl),
+                        contenidoExtra,
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xl),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(onPressed: onBoton, child: Text(boton)),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

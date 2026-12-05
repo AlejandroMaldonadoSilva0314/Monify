@@ -1,4 +1,7 @@
+import '../../../core/utils/montos.dart';
+import '../models/app_settings.dart';
 import '../models/gasto.dart';
+import 'semana_financiera.dart';
 
 class InsightResult {
   final String? categoriaMayorId;
@@ -21,49 +24,43 @@ class InsightResult {
 }
 
 class InsightsCalculator {
-  InsightsCalculator({DateTime? ahora, this.nombreCategoria})
-      : _ahora = ahora ?? DateTime.now();
+  InsightsCalculator({
+    DateTime? ahora,
+    DiaSemana inicio = DiaSemana.lunes,
+    this.nombreCategoria,
+  }) : _semana = SemanaFinanciera(ahora: ahora, inicio: inicio);
 
-  final DateTime _ahora;
+  final SemanaFinanciera _semana;
   final String Function(String id)? nombreCategoria;
 
-  DateTime get _inicioSemanaActual {
-    final d = DateTime(_ahora.year, _ahora.month, _ahora.day);
-    return d.subtract(Duration(days: d.weekday - 1));
-  }
-
-  DateTime get _inicioSemanaAnterior =>
-      _inicioSemanaActual.subtract(const Duration(days: 7));
-
-  List<Gasto> _soloGastos(List<Gasto> gastos) =>
-      gastos.where((g) => g.tipo == TipoTransaccion.gasto).toList();
-
-  List<Gasto> _enRango(List<Gasto> gastos, DateTime desde, DateTime hasta) =>
-      gastos.where((g) => !g.fecha.isBefore(desde) && g.fecha.isBefore(hasta)).toList();
-
   InsightResult calcular(List<Gasto> todosLosGastos) {
-    final gastos = _soloGastos(todosLosGastos);
-    final semanaActual = _enRango(gastos, _inicioSemanaActual, _inicioSemanaActual.add(const Duration(days: 7)));
-    final semanaAnterior = _enRango(gastos, _inicioSemanaAnterior, _inicioSemanaActual);
+    final gastos = todosLosGastos.where((g) => g.tipo == TipoTransaccion.gasto);
+    final semanaActual = gastos.where((g) => _semana.contieneActual(g.fecha));
+    final semanaAnterior = gastos.where(
+      (g) => _semana.contieneAnterior(g.fecha),
+    );
+    final totalActual = Montos.suma(semanaActual.map((g) => g.monto));
+    final totalAnterior = Montos.suma(semanaAnterior.map((g) => g.monto));
 
-    final totalActual = semanaActual.fold(0.0, (s, g) => s + g.monto);
-    final totalAnterior = semanaAnterior.fold(0.0, (s, g) => s + g.monto);
-
-    final porCategoria = <String, double>{};
+    final porCategoria = <String, int>{};
     for (final g in semanaActual) {
-      porCategoria[g.categoriaId] = (porCategoria[g.categoriaId] ?? 0) + g.monto;
+      porCategoria.update(
+        g.categoriaId,
+        (acumulado) => acumulado + Montos.centavos(g.monto),
+        ifAbsent: () => Montos.centavos(g.monto),
+      );
     }
     String? categoriaMayorId;
-    double montoMayor = 0;
+    var mayorEnCentavos = 0;
     for (final e in porCategoria.entries) {
-      if (e.value > montoMayor) {
-        montoMayor = e.value;
+      if (e.value > mayorEnCentavos) {
+        mayorEnCentavos = e.value;
         categoriaMayorId = e.key;
       }
     }
 
-    final diasTranscurridos = _ahora.weekday;
-    final promedio = diasTranscurridos > 0 ? totalActual / diasTranscurridos : 0.0;
+    final montoMayor = Montos.desdeCentavos(mayorEnCentavos);
+    final promedio = totalActual / _semana.diasTranscurridos;
 
     double porcentaje = 0;
     if (totalAnterior > 0) {
@@ -72,22 +69,31 @@ class InsightsCalculator {
 
     final mensajes = <String>[];
     if (categoriaMayorId != null) {
-      final nombre = nombreCategoria?.call(categoriaMayorId) ?? categoriaMayorId;
+      final nombre =
+          nombreCategoria?.call(categoriaMayorId) ?? categoriaMayorId;
       mensajes.add('Tu mayor gasto fue ${nombre.toLowerCase()}.');
     }
     if (totalAnterior > 0) {
       if (porcentaje < 0) {
-        mensajes.add('Reduciste tus gastos un ${porcentaje.abs().toStringAsFixed(0)}%.');
+        mensajes.add(
+          'Reduciste tus gastos un ${porcentaje.abs().toStringAsFixed(0)}%.',
+        );
       } else if (porcentaje > 0) {
-        mensajes.add('Gastaste ${porcentaje.toStringAsFixed(0)}% más que la semana pasada.');
+        mensajes.add(
+          'Gastaste ${porcentaje.toStringAsFixed(0)}% más que la semana pasada.',
+        );
       } else {
         mensajes.add('Gastaste igual que la semana pasada.');
       }
     }
     if (categoriaMayorId != null && totalActual > 0) {
-      final nombre = nombreCategoria?.call(categoriaMayorId) ?? categoriaMayorId;
-      final porcentajeCategoria = (montoMayor / totalActual * 100).toStringAsFixed(0);
-      mensajes.add('$nombre representa el $porcentajeCategoria% de tus gastos.');
+      final nombre =
+          nombreCategoria?.call(categoriaMayorId) ?? categoriaMayorId;
+      final porcentajeCategoria = (montoMayor / totalActual * 100)
+          .toStringAsFixed(0);
+      mensajes.add(
+        '$nombre representa el $porcentajeCategoria% de tus gastos.',
+      );
     }
     if (semanaActual.isEmpty && semanaAnterior.isEmpty) {
       mensajes.add('Registra gastos para ver tus insights.');

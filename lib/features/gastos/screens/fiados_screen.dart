@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatos.dart';
+import '../../../core/utils/montos.dart';
+import '../../../core/widgets/finance_components.dart';
 import '../data/gasto_repository.dart';
 import '../models/fiado.dart';
 
@@ -28,19 +29,23 @@ class _FiadosScreenState extends State<FiadosScreen> {
   Future<void> _cargar() async {
     setState(() => _cargando = true);
     final fiados = await widget.repository.obtenerFiados();
-    if (mounted) setState(() { _fiados = fiados; _cargando = false; });
+    if (mounted) {
+      setState(() {
+        _fiados = fiados;
+        _cargando = false;
+      });
+    }
   }
 
   List<Fiado> get _pendientes => _fiados.where((f) => !f.pagado).toList();
   List<Fiado> get _saldados => _fiados.where((f) => f.pagado).toList();
 
-  double _total(TipoFiado tipo) => _pendientes
-      .where((f) => f.tipo == tipo)
-      .fold(0.0, (sum, f) => sum + f.monto);
+  double _total(TipoFiado tipo) =>
+      Montos.suma(_pendientes.where((f) => f.tipo == tipo).map((f) => f.monto));
 
   double get _porCobrar => _total(TipoFiado.porCobrar);
   double get _porPagar => _total(TipoFiado.porPagar);
-  double get _balanceNeto => _porCobrar - _porPagar;
+  double get _balanceNeto => Montos.suma([_porCobrar, -_porPagar]);
 
   Future<void> _marcarPagado(Fiado fiado) async {
     await widget.repository.actualizarFiado(fiado.copyWith(pagado: true));
@@ -54,10 +59,15 @@ class _FiadosScreenState extends State<FiadosScreen> {
         title: const Text('Eliminar registro'),
         content: Text('¿Eliminar el fiado con ${fiado.nombre}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             child: const Text('Eliminar'),
           ),
         ],
@@ -71,67 +81,82 @@ class _FiadosScreenState extends State<FiadosScreen> {
   Future<void> _mostrarFormulario({Fiado? existente}) async {
     final nombreCtrl = TextEditingController(text: existente?.nombre ?? '');
     final montoCtrl = TextEditingController(
-      text: existente != null ? existente.monto.toStringAsFixed(0) : '',
+      text: existente != null ? Montos.paraEditar(existente.monto) : '',
     );
     final notaCtrl = TextEditingController(text: existente?.nota ?? '');
     var tipo = existente?.tipo ?? TipoFiado.porCobrar;
 
+    final form = GlobalKey<FormState>();
     final resultado = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(existente != null ? 'Editar fiado' : 'Nuevo fiado'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SegmentedButton<TipoFiado>(
-                  segments: const [
-                    ButtonSegment(value: TipoFiado.porCobrar, label: Text('Me deben')),
-                    ButtonSegment(value: TipoFiado.porPagar, label: Text('Yo debo')),
-                  ],
-                  selected: {tipo},
-                  onSelectionChanged: (s) => setDialogState(() => tipo = s.first),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: nombreCtrl,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre *',
-                    hintText: 'Ej: Juan, María...',
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SegmentedButton<TipoFiado>(
+                    segments: const [
+                      ButtonSegment(
+                        value: TipoFiado.porCobrar,
+                        label: Text('Me deben'),
+                      ),
+                      ButtonSegment(
+                        value: TipoFiado.porPagar,
+                        label: Text('Yo debo'),
+                      ),
+                    ],
+                    selected: {tipo},
+                    onSelectionChanged: (s) =>
+                        setDialogState(() => tipo = s.first),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: montoCtrl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  decoration: const InputDecoration(
-                    labelText: 'Monto *',
-                    prefixText: '\$ ',
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nombreCtrl,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre *',
+                      hintText: 'Ej: Juan, María...',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notaCtrl,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Nota (opcional)',
-                    hintText: 'Ej: Para el almuerzo del viernes',
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: montoCtrl,
+                    validator: (valor) => Montos.validar(valor),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Monto *',
+                      prefixText: '\$ ',
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notaCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Nota (opcional)',
+                      hintText: 'Ej: Para el almuerzo del viernes',
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
             FilledButton(
               onPressed: () {
                 if (nombreCtrl.text.trim().isEmpty) return;
-                if (double.tryParse(montoCtrl.text.replaceAll(',', '.')) == null) return;
-                Navigator.pop(ctx, true);
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
               },
               child: const Text('Guardar'),
             ),
@@ -142,247 +167,122 @@ class _FiadosScreenState extends State<FiadosScreen> {
 
     if (resultado != true) return;
 
-    final monto = double.parse(montoCtrl.text.replaceAll(',', '.'));
+    final monto = Montos.interpretar(montoCtrl.text)!;
     final nota = notaCtrl.text.trim().isEmpty ? null : notaCtrl.text.trim();
 
     if (existente != null) {
-      await widget.repository.actualizarFiado(Fiado(
-        id: existente.id,
-        nombre: nombreCtrl.text.trim(),
-        monto: monto,
-        fecha: existente.fecha,
-        tipo: tipo,
-        nota: nota,
-        pagado: existente.pagado,
-      ));
+      await widget.repository.actualizarFiado(
+        Fiado(
+          id: existente.id,
+          nombre: nombreCtrl.text.trim(),
+          monto: monto,
+          fecha: existente.fecha,
+          tipo: tipo,
+          nota: nota,
+          pagado: existente.pagado,
+        ),
+      );
     } else {
-      await widget.repository.agregarFiado(Fiado(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        nombre: nombreCtrl.text.trim(),
-        monto: monto,
-        fecha: DateTime.now(),
-        tipo: tipo,
-        nota: nota,
-      ));
+      await widget.repository.agregarFiado(
+        Fiado(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          nombre: nombreCtrl.text.trim(),
+          monto: monto,
+          fecha: DateTime.now(),
+          tipo: tipo,
+          nota: nota,
+        ),
+      );
     }
     await _cargar();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
+    final cs = Theme.of(context).colorScheme;
+    final pendientes = _pendientes;
+    final saldados = _saldados;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fiados y Préstamos')),
+      appBar: AppBar(title: const Text('Fiados y préstamos')),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
-          : _fiados.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.handshake_outlined, size: 48,
-                            color: colorScheme.primary.withValues(alpha: 0.5)),
-                      ),
-                      const SizedBox(height: 20),
-                      Text('No hay fiados registrados',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 6),
-                      Text('Registra quién te debe o a quién debes',
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.only(top: 8, bottom: 80),
-                  children: [
-                    _ResumenFiados(
-                      porCobrar: _porCobrar,
-                      porPagar: _porPagar,
-                      balance: _balanceNeto,
-                    ),
-                    if (_pendientes.isNotEmpty) ...[
-                      const _SeccionHeader(titulo: 'Pendientes'),
-                      ..._pendientes.map((f) => _FiadoCard(
-                            fiado: f,
-                            onMarcarPagado: () => _marcarPagado(f),
-                            onEditar: () => _mostrarFormulario(existente: f),
-                            onEliminar: () => _eliminar(f),
-                          )),
-                    ],
-                    if (_saldados.isNotEmpty) ...[
-                      const _SeccionHeader(titulo: 'Saldados'),
-                      ..._saldados.map((f) => _FiadoCard(
-                            fiado: f,
-                            onEditar: () => _mostrarFormulario(existente: f),
-                            onEliminar: () => _eliminar(f),
-                          )),
-                    ],
-                  ],
-                ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _mostrarFormulario(),
-        child: const Icon(Icons.add_rounded),
-      ),
-    );
-  }
-}
-
-class _ResumenFiados extends StatelessWidget {
-  const _ResumenFiados({
-    required this.porCobrar,
-    required this.porPagar,
-    required this.balance,
-  });
-
-  final double porCobrar;
-  final double porPagar;
-  final double balance;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final balancePositivo = balance >= 0;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: colorScheme.accentGradient,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                104,
+              ),
               children: [
-                Text('Balance neto',
-                    style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8))),
-                const SizedBox(height: 6),
-                Text(
-                  Formatos.moneda(balance.abs()),
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.5,
+                if (_fiados.isEmpty)
+                  FinanceEmptyState(
+                    icon: Icons.handshake_outlined,
+                    title: 'No hay fiados registrados',
+                    description:
+                        'Registra lo que te deben y lo que tienes por pagar.',
+                    action: FilledButton(
+                      onPressed: () => _mostrarFormulario(),
+                      child: const Text('Registrar fiado'),
+                    ),
+                  )
+                else ...[
+                  FinancePanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const FinanceHeading('Saldo pendiente'),
+                        const SizedBox(height: AppSpacing.md),
+                        FinanceMetricGroup(
+                          metrics: [
+                            FinanceMetric(
+                              label: 'Por cobrar',
+                              value: Formatos.moneda(_porCobrar),
+                              color: cs.positivo,
+                            ),
+                            FinanceMetric(
+                              label: 'Por pagar',
+                              value: Formatos.moneda(_porPagar),
+                              color: cs.negativo,
+                            ),
+                            FinanceMetric(
+                              label: 'Balance neto',
+                              value: Formatos.moneda(_balanceNeto),
+                              color: _balanceNeto < 0 ? cs.negativo : null,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  balancePositivo ? 'Te deben más de lo que debes' : 'Debes más de lo que te deben',
-                  style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.7)),
-                ),
+                  for (final group in [
+                    ('Pendientes', pendientes),
+                    ('Saldados', saldados),
+                  ])
+                    if (group.$2.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      FinanceHeading('${group.$1} (${group.$2.length})'),
+                      const SizedBox(height: AppSpacing.sm),
+                      for (final fiado in group.$2)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                          child: _FiadoCard(
+                            fiado: fiado,
+                            onMarcarPagado: fiado.pagado
+                                ? null
+                                : () => _marcarPagado(fiado),
+                            onEditar: () =>
+                                _mostrarFormulario(existente: fiado),
+                            onEliminar: () => _eliminar(fiado),
+                          ),
+                        ),
+                    ],
+                ],
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _MiniResumen(
-                  label: 'Me deben',
-                  monto: porCobrar,
-                  color: colorScheme.positivo,
-                  fondo: colorScheme.positivoContainer,
-                  icono: Icons.arrow_downward_rounded,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MiniResumen(
-                  label: 'Yo debo',
-                  monto: porPagar,
-                  color: colorScheme.error,
-                  fondo: colorScheme.errorContainer.withValues(alpha: 0.3),
-                  icono: Icons.arrow_upward_rounded,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniResumen extends StatelessWidget {
-  const _MiniResumen({
-    required this.label,
-    required this.monto,
-    required this.color,
-    required this.fondo,
-    required this.icono,
-  });
-
-  final String label;
-  final double monto;
-  final Color color;
-  final Color fondo;
-  final IconData icono;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-      decoration: BoxDecoration(
-        color: cs.cardSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cs.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: fondo,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(icono, size: 14, color: color),
-              ),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w500)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            Formatos.moneda(monto),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SeccionHeader extends StatelessWidget {
-  const _SeccionHeader({required this.titulo});
-
-  final String titulo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Text(
-        titulo,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          letterSpacing: 0.3,
-        ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _mostrarFormulario(),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nuevo fiado'),
       ),
     );
   }
@@ -403,73 +303,66 @@ class _FiadoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final esCobrar = fiado.tipo == TipoFiado.porCobrar;
-    final color = esCobrar ? colorScheme.positivo : colorScheme.error;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colorScheme.cardSurface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colorScheme.cardBorder),
-        ),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: esCobrar
-                  ? colorScheme.positivoContainer
-                  : colorScheme.errorContainer.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              esCobrar ? Icons.call_received_rounded : Icons.call_made_rounded,
-              color: color,
-              size: 22,
-            ),
-          ),
-          title: Text(
-            fiado.nombre,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              decoration: fiado.pagado ? TextDecoration.lineThrough : null,
-            ),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final cobrar = fiado.tipo == TipoFiado.porCobrar;
+    final color = cobrar ? cs.positivo : cs.negativo;
+    final estado = fiado.pagado
+        ? 'Saldado'
+        : cobrar
+        ? 'Por cobrar'
+        : 'Por pagar';
+    return FinancePanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              const SizedBox(height: 2),
-              Text(
-                '${esCobrar ? "Me debe" : "Le debo"} ${Formatos.moneda(fiado.monto)}',
-                style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13),
+              Icon(
+                cobrar ? Icons.call_received_rounded : Icons.call_made_rounded,
+                color: color,
               ),
-              if (fiado.nota != null)
-                Text(fiado.nota!, style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
-              Text(
-                Formatos.fecha(fiado.fecha),
-                style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(fiado.nombre, style: theme.textTheme.titleMedium),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Gestionar fiado',
+                onSelected: (value) {
+                  switch (value) {
+                    case 'pagado':
+                      onMarcarPagado?.call();
+                    case 'editar':
+                      onEditar();
+                    case 'eliminar':
+                      onEliminar();
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (onMarcarPagado != null)
+                    const PopupMenuItem(
+                      value: 'pagado',
+                      child: Text('Marcar pagado'),
+                    ),
+                  const PopupMenuItem(value: 'editar', child: Text('Editar')),
+                  const PopupMenuItem(
+                    value: 'eliminar',
+                    child: Text('Eliminar'),
+                  ),
+                ],
               ),
             ],
           ),
-          isThreeLine: true,
-          trailing: PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v == 'pagado') onMarcarPagado?.call();
-              if (v == 'editar') onEditar();
-              if (v == 'eliminar') onEliminar();
-            },
-            itemBuilder: (_) => [
-              if (!fiado.pagado)
-                const PopupMenuItem(value: 'pagado', child: Text('Marcar pagado')),
-              const PopupMenuItem(value: 'editar', child: Text('Editar')),
-              const PopupMenuItem(value: 'eliminar', child: Text('Eliminar')),
-            ],
+          FinanceMetric(
+            label: estado,
+            value: Formatos.moneda(fiado.monto),
+            color: color,
           ),
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(Formatos.fecha(fiado.fecha), style: theme.textTheme.bodySmall),
+          if (fiado.nota case final nota?)
+            Text(nota, style: theme.textTheme.bodyMedium),
+        ],
       ),
     );
   }

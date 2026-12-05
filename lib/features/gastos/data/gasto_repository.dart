@@ -7,6 +7,7 @@ import '../models/meta_ahorro.dart';
 abstract class GastoRepository {
   Future<List<Gasto>> obtenerGastos();
   Future<void> agregarGasto(Gasto gasto);
+  Future<void> actualizarGasto(Gasto gasto);
   Future<void> eliminarGasto(String id);
 
   Future<double> obtenerPresupuestoSemanal();
