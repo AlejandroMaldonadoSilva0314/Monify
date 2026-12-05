@@ -38,3 +38,22 @@ migrate_working_dir/
 android/key.properties
 *.jks
 *.keystore
+
+# Archivos locales de compilación y dispositivo
+/android/build/
+*.apk
+*.aab
+*.tmp
+/Android/Sdk/
+/android-sdk/
+/.android/
+/avd/
+
+# Configuración privada y respaldos de la aplicación
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.pem
+monify_backup*.json
