@@ -43,6 +43,7 @@ android/key.properties
 /android/build/
 *.apk
 *.aab
+*.idsig
 *.tmp
 /Android/Sdk/
 /android-sdk/
@@ -56,4 +57,11 @@ android/key.properties
 *.p12
 *.pfx
 *.pem
+*.dpapi.xml
 monify_backup*.json
+monify_demo_backup*.json
+
+# Grabaciones de validación y sustentación
+*.mp4
+*.mov
+*.webm
