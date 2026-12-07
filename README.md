@@ -76,12 +76,14 @@ La suite cubre el cálculo de montos y presupuestos, los límites de la semana f
 
 Los movimientos, presupuestos y preferencias se guardan en el dispositivo. El registro, los cálculos, las consultas y la exportación o restauración local funcionan sin conexión. El traslado de datos a otro dispositivo se hace mediante un respaldo JSON manual.
 
-- Los avisos dependen de los permisos y de la configuración del sistema operativo. Queda pendiente comprobar la entrega del recordatorio diario en segundo plano y validar la aplicación en un dispositivo físico.
+- Los avisos dependen de los permisos y de la configuración del sistema operativo. El recordatorio diario en segundo plano se comprobó en un emulador Android 16. La validación en un dispositivo físico y con TalkBack queda pendiente.
 - Los saldos y el estimado diario dependen de los movimientos registrados por la persona.
 - Los respaldos contienen los datos financieros en JSON. Se deben guardar en un lugar privado.
 - La validación funcional se ha concentrado en Android.
 
-A futuro se pueden explorar la adaptación a iOS y otras plataformas, la exportación de reportes y el seguimiento de tendencias de más largo plazo.
+## Visión futura
+
+La evolución propuesta empieza con validación con personas, accesibilidad y estabilidad. Luego contempla escaneo de facturas con confirmación manual, un asistente que explique resultados de las reglas financieras, un modelo freemium y una posible expansión a iOS y otros dispositivos. Consulta la [hoja de ruta](docs/ROADMAP.md) para ver el alcance y las condiciones de cada etapa.
 
 ## Compatibilidad con instalaciones y respaldos anteriores
 
